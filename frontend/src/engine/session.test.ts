@@ -162,6 +162,15 @@ describe('the exported file', () => {
     expect(pdfs.storedText(saved)).not.toMatch(/12 March|Terms/);
   });
 
+  test('includes added items, which are not part of the open document', () => {
+    const session = open(pdfs.twoLayer());
+    const item = { id: 'a', page: 1, x: 60, y: 200, width: 200, height: 30, size: 12, color: '#000000' };
+    const saved = session.export([{ ...item, kind: 'text', text: 'Added note', font: 'Helvetica' }]);
+    expect(texts(open(saved), 1)).toContain('Added note');
+    expect(texts(session, 1)).not.toContain('Added note');
+    expect(session.lettersNotIn('Helvetica', 'a\u{1F697}')).toEqual(['\u{1F697}']);
+  });
+
   test('has nothing left of a line that was redrawn either', () => {
     const session = open(pdfs.hiddenLayer());
     edit(session, 'Visible text', 'New text');

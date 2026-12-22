@@ -2,12 +2,13 @@
 // that snapshot, so what is shown, undone and exported is always the same thing.
 import * as mupdf from 'mupdf';
 import type { PDFDocument, PDFObject } from 'mupdf';
+import { addItems, lettersNotIn } from './addItems';
 import { changedPixels, takePicture, type Picture } from './compare';
 import { editText, previewEdit, type EditPreview } from './editText';
 import { changedWords, findElsewhere, type Place } from './elsewhere';
 import { readPage } from './lines';
 import { redrawText } from './redrawText';
-import type { AddedItem, EditRequest, TextLine } from './types';
+import type { AddedItem, EditRequest, StandardFont, TextLine } from './types';
 
 export type OpenResult =
   | { status: 'open'; session: PdfSession }
@@ -117,6 +118,10 @@ export class PdfSession {
     return findElsewhere(this.doc, changedWords(from, to), { page, text: to });
   }
 
+  lettersNotIn(font: StandardFont, text: string): string[] {
+    return lettersNotIn(font, text);
+  }
+
   /** How many edits can be undone. */
   undoSteps(): number {
     return this.current;
@@ -138,8 +143,9 @@ export class PdfSession {
   }
 
   /** The finished file. Written from scratch, so nothing that was replaced is left inside. */
-  export(_items: AddedItem[]): Uint8Array {
+  export(items: AddedItem[]): Uint8Array {
     const doc = this.openCurrent();
+    if (items.length) addItems(doc, items);
     const bytes = doc.saveToBuffer('garbage=4,compress').asUint8Array().slice();
     doc.destroy();
     return bytes;
