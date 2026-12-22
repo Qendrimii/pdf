@@ -29,7 +29,7 @@ export const MergePage: React.FC = () => {
             file,
             pageCount: pdfDoc.getPageCount(),
           });
-        } catch (error) {
+        } catch {
           toast.error(`Failed to load ${file.name}`);
         }
       }

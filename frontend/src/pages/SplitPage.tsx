@@ -30,7 +30,7 @@ export const SplitPage: React.FC = () => {
         setRangeEnd(pages);
         setSelectedPages([]);
         toast.success(`Loaded PDF with ${pages} pages`);
-      } catch (error) {
+      } catch {
         toast.error('Failed to load PDF');
       }
     }
