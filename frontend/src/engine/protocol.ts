@@ -1,5 +1,5 @@
 // What the screens and the worker say to each other.
-export const REMOTE = ['render', 'read', 'preview', 'edit', 'elsewhere', 'lettersNotIn', 'undoSteps', 'undo', 'redo', 'export'] as const;
+export const REMOTE = ['render', 'read', 'preview', 'edit', 'elsewhere', 'whatIsAt', 'lettersNotIn', 'undoSteps', 'undo', 'redo', 'export'] as const;
 export type Remote = (typeof REMOTE)[number];
 
 export interface Request {

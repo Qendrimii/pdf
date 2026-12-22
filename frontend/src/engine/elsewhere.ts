@@ -6,7 +6,7 @@ export type Place = { where: 'page'; page: number } | { where: 'properties' } | 
 const TOO_SHORT = 4;
 const PROPERTIES = ['Title', 'Author', 'Subject', 'Keywords'];
 /** Capitals and spacing are ignored: the same words are often typed or laid out differently. */
-const plain = (text: string) => text.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+export const plain = (text: string) => text.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
 
 /** The words of the old line that were changed, or the whole line if those are too short to look for. */
 export function changedWords(from: string, to: string): string {
@@ -31,13 +31,33 @@ export function findElsewhere(doc: PDFDocument, words: string, changed: { page: 
 
   for (let page = 0; page < doc.countPages(); page++) {
     const own = page === changed.page ? count(changed.text, wanted) : 0;
-    if (count(doc.loadPage(page).toStructuredText('').asText(), wanted) > own) places.push({ where: 'page', page });
+    if (countOnPage(doc, page, wanted) > own) places.push({ where: 'page', page });
   }
-  if (PROPERTIES.some((key) => count(doc.getMetaData(`info:${key}`) ?? '', wanted))) places.push({ where: 'properties' });
+  const properties = [...PROPERTIES.map((key) => doc.getMetaData(`info:${key}`) ?? ''), description(doc)];
+  if (properties.some((text) => count(text, wanted))) places.push({ where: 'properties' });
 
   type Bookmark = NonNullable<ReturnType<PDFDocument['loadOutline']>>[number];
   const inBookmarks = (items: Bookmark[] | null | undefined): boolean =>
     (items ?? []).some((item) => count(item.title ?? '', wanted) > 0 || inBookmarks(item.down));
   if (inBookmarks(doc.loadOutline())) places.push({ where: 'bookmarks' });
   return places;
+}
+
+/** On the page itself, also where a box hides it, and in form fields and notes on top of it. */
+function countOnPage(doc: PDFDocument, number: number, wanted: string): number {
+  const page = doc.loadPage(number);
+  const drawn = ['', 'ignore-actualtext,clip=no'].map((how) => count(page.toStructuredText(how).asText(), wanted));
+  const onTop = [...page.getWidgets().map((field) => field.getValue()), ...page.getAnnotations().map((note) => note.getContents())];
+  return Math.max(...drawn) + onTop.reduce((sum, text) => sum + count(text ?? '', wanted), 0);
+}
+
+/** The file's own description, a second copy of its title and author that many programs write. */
+function description(doc: PDFDocument): string {
+  const metadata = doc.getTrailer().get('Root', 'Metadata');
+  if (!metadata.isStream()) return '';
+  const signs: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+  return new TextDecoder()
+    .decode(metadata.readStream().asUint8Array().slice())
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&(amp|lt|gt|quot|apos);/g, (_, sign) => signs[sign]);
 }

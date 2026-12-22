@@ -96,6 +96,36 @@ function pagesUsing(doc: PDFDocument, stream: PDFObject): number {
   return count;
 }
 
+/** Every nested drawing a page draws. */
+export function drawingsOn(doc: PDFDocument, page: number): PDFObject[] {
+  const drawings: PDFObject[] = [];
+  walkInstructions(pageContainer(doc, page), () => {}, (form) => void drawings.push(form.streams[0]));
+  return drawings;
+}
+
+/**
+ * Pages can list drawings they don't draw. When a page got a changed copy of one, the old one
+ * would stay in the file because of those lists, so it is taken out if nothing draws it.
+ */
+export function forgetUndrawn(doc: PDFDocument, drawings: PDFObject[]) {
+  const undrawn = new Set(drawings.filter((d) => d.isIndirect() && countUses(doc, d) === 0).map((d) => d.asIndirect()));
+  if (!undrawn.size) return;
+  const checked = new Set<number>();
+  const clean = (resources: PDFObject) => {
+    const unwanted: string[] = [];
+    resources.get('XObject').forEach((drawing, name) => {
+      const id = drawing.asIndirect();
+      if (undrawn.has(id)) unwanted.push(String(name));
+      else if (!checked.has(id)) {
+        checked.add(id);
+        if (drawing.get('Subtype').asName() === 'Form') clean(drawing.get('Resources'));
+      }
+    });
+    for (const name of unwanted) resources.get('XObject').delete(name);
+  };
+  for (let page = 0; page < doc.countPages(); page++) clean(doc.findPage(page).getInheritable('Resources'));
+}
+
 /** How often a drawing is really drawn in the document, stopping at 2. Being listed is not enough. */
 function countUses(doc: PDFDocument, drawing: PDFObject): number {
   const id = drawing.asIndirect();

@@ -7,6 +7,7 @@ import { drawOnPage, fillColor, numbers } from './drawOnPage';
 import { areaOf, directionOf, letters, lineEnd, standardFont } from './editText';
 import { closestStandardFont, toHex } from './fonts';
 import { forgetPages, readPage } from './lines';
+import { drawingsOn, forgetUndrawn } from './ownership';
 import type { EditRequest, Rect } from './types';
 
 export type Redrawn = { ok: true; area: Rect; font: string } | { ok: false; reason: string };
@@ -22,11 +23,13 @@ export function redrawText(doc: PDFDocument, { page: pageNumber, line: id, text,
   const oldEnd = lineEnd(line);
   const start = keep === 'left' ? 0 : keep === 'right' ? oldEnd - width : (oldEnd - width) / 2;
 
+  const drawings = drawingsOn(doc, pageNumber);
   const page = doc.loadPage(pageNumber);
   const removal = page.createAnnotation('Redact');
   removal.setQuadPoints(line.chars.filter((c) => c.text.trim()).map((c) => centreOf(c.quad)));
   const { REDACT_IMAGE_NONE, REDACT_LINE_ART_NONE, REDACT_TEXT_REMOVE } = mupdf.PDFPage;
   removal.applyRedaction(0, REDACT_IMAGE_NONE, REDACT_LINE_ART_NONE, REDACT_TEXT_REMOVE);
+  forgetUndrawn(doc, drawings);
 
   if (codes.length) {
     const [dx, dy] = directionOf(line);

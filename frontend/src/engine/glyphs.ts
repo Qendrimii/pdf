@@ -105,7 +105,12 @@ function container(
 }
 
 /** Walks the instructions of a page and everything nested in it, in drawing order. */
-export function walkInstructions(root: Container, onShow: (show: Show, codes: number[]) => void, onForm?: (form: Container) => void) {
+export function walkInstructions(
+  root: Container,
+  onShow: (show: Show, codes: number[]) => void,
+  onForm?: (form: Container) => void,
+  onMark?: (container: Container, mark: Operation) => void,
+) {
   const walk = (box: Container, inherited: TextState, depth: number) => {
     const saved: TextState[] = [];
     const marks: Operation[] = [];
@@ -140,6 +145,7 @@ export function walkInstructions(root: Container, onShow: (show: Show, codes: nu
         case 'BMC':
         case 'BDC':
           marks.push(op);
+          onMark?.(box, op);
           break;
         case 'EMC':
           marks.pop();

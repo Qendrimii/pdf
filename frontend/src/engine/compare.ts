@@ -30,14 +30,14 @@ export function takePicture(page: mupdf.Page, scale = 2): Picture {
 }
 
 /** How many pixels differ outside the areas that were meant to change. */
-export function changedPixels(before: Picture, after: Picture, allowed: Rect[]): number {
+export function changedPixels(before: Picture, after: Picture, allowed: Rect[], least = VISIBLE): number {
   if (before.width !== after.width || before.height !== after.height) return Infinity;
   const [a, b] = [before.pixels, after.pixels];
   const areas = allowed.map((r) => r.map((v) => v * before.scale));
   let changed = 0;
   for (let i = 0; i < a.length; i += 3) {
     if (a[i] === b[i] && a[i + 1] === b[i + 1] && a[i + 2] === b[i + 2]) continue;
-    if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) < VISIBLE) continue;
+    if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) < least) continue;
     const x = (i / 3) % before.width;
     const y = Math.floor(i / 3 / before.width);
     if (!areas.some(([x0, y0, x1, y1]) => x + 1 >= x0 && x <= x1 && y + 1 >= y0 && y <= y1)) changed++;

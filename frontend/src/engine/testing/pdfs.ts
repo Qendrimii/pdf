@@ -204,6 +204,139 @@ export function scan(): Uint8Array {
   return finish(doc);
 }
 
+/** Adds a switched-off layer to the first page, which the exact method can't follow. */
+function withHiddenLayer(doc: Doc): Uint8Array {
+  const layer = doc.addObject({ Type: 'OCG', Name: doc.newString('Draft') });
+  const page = doc.findPage(0);
+  const resources = doc.newDictionary();
+  page.getInheritable('Resources').forEach((value, key) => void resources.put(key, value));
+  const properties = doc.newDictionary();
+  resources.get('Properties').forEach((value, key) => void properties.put(key, value));
+  properties.put('L0', layer);
+  resources.put('Properties', properties);
+  page.put('Resources', resources);
+  const contents = page.get('Contents');
+  const parts: Obj[] = [];
+  if (contents.isArray()) contents.forEach((s) => void parts.push(s));
+  else parts.push(contents);
+  page.put('Contents', [...parts, doc.addStream(latin1(`\n/OC /L0 BDC\n${show(60, 40, 'Draft')}EMC\n`), {})]);
+  doc.getTrailer().get('Root').put('OCProperties', { OCGs: [layer], D: { OFF: [layer], Order: [layer] } });
+  return finish(doc);
+}
+
+/** A table whose cells hide what doesn't fit, as many programs draw them. */
+export function clippedCells(): Uint8Array {
+  const doc = new mupdf.PDFDocument();
+  const cell = (x: number, y: number, text: string) => `q ${x} ${y - 4} 60 16 re W n\n${show(x + 2, y, text, 'F1', 10)}Q\n`;
+  addPage(
+    doc,
+    { Font: standardFonts(doc) },
+    cell(60, 700, 'Agim Berisha Prishtina') + cell(120, 700, 'Lipjan') + cell(60, 660, 'Agim') +
+      `q 60 600 60 16 re W n\n${show(300, 604, 'Never seen', 'F1', 10)}Q\n`,
+  );
+  return finish(doc);
+}
+
+/** A scanned page with the recognised words on it as invisible text. */
+export function scanWithWords(followable = true): Uint8Array {
+  const doc = new mupdf.PDFDocument();
+  const picture = new mupdf.Pixmap(mupdf.ColorSpace.DeviceRGB, [0, 0, 60, 80], false);
+  picture.clear(230);
+  addPage(
+    doc,
+    { Font: standardFonts(doc), XObject: { I0: doc.addImage(new mupdf.Image(picture)) } },
+    'q 595 0 0 842 0 0 cm /I0 Do Q\nBT 3 Tr /F1 12 Tf 60 700 Td (Recognised words) Tj 0 Tr ET\n',
+  );
+  return followable ? finish(doc) : withHiddenLayer(doc);
+}
+
+/** A form that page 2 lists but doesn't draw, on a page the exact method can't follow. */
+export function listedForm(): Uint8Array {
+  const doc = new mupdf.PDFDocument();
+  const fonts = standardFonts(doc);
+  const template = form(doc, { Font: fonts }, show(60, 700, 'Secret Client Name', 'F1', 12));
+  const resources = doc.addObject({ Font: fonts, XObject: { TPL1: template } });
+  addPage(doc, resources, '/TPL1 Do\n' + show(60, 660, 'First page'));
+  addPage(doc, resources, show(60, 660, 'Second page'));
+  return withHiddenLayer(doc);
+}
+
+/** Two pages that draw the very same contents. The exact method can't follow either. */
+export function sharedContents(): Uint8Array {
+  const doc = new mupdf.PDFDocument();
+  const layer = doc.addObject({ Type: 'OCG', Name: doc.newString('Draft') });
+  const resources = doc.addObject({ Font: standardFonts(doc), Properties: { L0: layer } });
+  addPage(doc, resources, `/OC /L0 BDC\n${show(60, 40, 'Draft')}EMC\n${show(60, 700, 'On both pages', 'F1', 12)}`);
+  addPage(doc, resources, '');
+  doc.findPage(1).put('Contents', doc.findPage(0).get('Contents'));
+  doc.getTrailer().get('Root').put('OCProperties', { OCGs: [layer], D: { OFF: [layer], Order: [layer] } });
+  return finish(doc);
+}
+
+/** A value printed over a few underscores. */
+export function onUnderscores(): Uint8Array {
+  const doc = new mupdf.PDFDocument();
+  addPage(doc, { Font: standardFonts(doc) }, show(75, 700, '____', 'F1', 12) + show(70, 700, 'Filled in value', 'F1', 12));
+  return withHiddenLayer(doc);
+}
+
+/** The words of a line again in every place that readers and copy-paste use, but no one sees. */
+export function hiddenCopies(followable: boolean): Uint8Array {
+  const doc = new mupdf.PDFDocument();
+  const named = doc.addObject({ MCID: 1, ActualText: doc.newString('Secret named') });
+  addPage(
+    doc,
+    { Font: standardFonts(doc), Properties: { MC1: named } },
+    `/Span <</MCID 0 /ActualText (Secret words)>> BDC\n${show(60, 700, 'Secret words', 'F1', 12)}EMC\n` +
+      `/Span /MC1 BDC\n${show(60, 660, 'Secret named', 'F1', 12)}EMC\n` +
+      show(60, 620, 'Plain line', 'F1', 12),
+  );
+  const root = doc.addObject({ Type: 'StructTreeRoot' });
+  const element = (MCID: number, more: Record<string, unknown>) =>
+    doc.addObject({ Type: 'StructElem', S: 'P', P: root, Pg: doc.findPage(0), K: MCID, ...more });
+  root.put('K', [
+    doc.addObject({
+      Type: 'StructElem',
+      S: 'Document',
+      P: root,
+      K: [
+        element(0, { ActualText: doc.newString('Secret words'), Alt: doc.newString('About Secret words, ë') }),
+        element(1, { E: doc.newString('Secret named') }),
+        element(2, { Alt: doc.newString('A plain line') }),
+      ],
+    }),
+  ]);
+  doc.getTrailer().get('Root').put('StructTreeRoot', root);
+  return followable ? finish(doc) : withHiddenLayer(doc);
+}
+
+/** Words that are not part of the page itself: a filled-in field, a note, and the file's own description. */
+export function outsideThePage(): Uint8Array {
+  const doc = new mupdf.PDFDocument();
+  const fonts = standardFonts(doc);
+  addPage(doc, { Font: fonts }, show(60, 700, 'Sample Client', 'F1', 12) + '0 0 1 rg 300 300 80 40 re f\n');
+  addPage(doc, { Font: fonts }, show(60, 700, 'Second page', 'F1', 12));
+  const page = doc.findPage(1);
+  const look = doc.addStream(latin1(`/Tx BMC q ${show(2, 5, 'Sample Client', 'F1', 12)}Q EMC`), {
+    Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 200, 20], Resources: { Font: fonts },
+  });
+  const field = doc.addObject({
+    Type: 'Annot', Subtype: 'Widget', FT: 'Tx', T: doc.newString('client'), V: doc.newString('Sample Client'),
+    DA: doc.newString('/F1 12 Tf 0 g'), Rect: [60, 600, 260, 620], P: page, F: 4, AP: { N: look },
+  });
+  page.put('Annots', [field]);
+  doc.getTrailer().get('Root').put('AcroForm', { Fields: [field], DR: { Font: fonts }, DA: doc.newString('/F1 12 Tf 0 g') });
+  const note = (doc.loadPage(1) as mupdf.PDFPage).createAnnotation('FreeText');
+  note.setRect([60, 300, 260, 330]);
+  note.setContents('A note for Other Client');
+  note.update();
+  doc.getTrailer().get('Root').put('Metadata', doc.addStream(
+    latin1('<x:xmpmeta xmlns:x="adobe:ns:meta/"><dc:title><rdf:li>Offer for Third &amp; Client</rdf:li></dc:title></x:xmpmeta>'),
+    { Type: 'Metadata', Subtype: 'XML' },
+  ));
+  return finish(doc);
+}
+
 function simple(): Doc {
   const doc = new mupdf.PDFDocument();
   addPage(doc, { Font: standardFonts(doc) }, show(60, 700, 'Protected text', 'F1', 12));
@@ -227,14 +360,20 @@ export const locked = (password: string) =>
 /** Opens without a password but only allows printing. */
 export const noEditPermission = () => finish(simple(), 'encrypt=aes-256,owner-password=owner,permissions=-3900');
 
-/** The text as it is stored in every decompressed stream, for checking that old words are gone. */
+/** The text as it is stored in every decompressed stream and every object, for checking that old words are gone. */
 export function storedText(bytes: Uint8Array): string {
   const doc = mupdf.Document.openDocument(bytes, 'application/pdf').asPDF()!;
   const all: string[] = [];
   for (let i = 1; i < doc.countObjects(); i++) {
     const obj = doc.newIndirect(i);
-    if (!obj.isStream()) continue;
+    collectStrings(obj.resolve(), all);
+    if (!obj.isStream() || !obj.get('Length1').isNull() || obj.get('Subtype').asName() === 'Type1C') continue;
     all.push(Array.from(obj.readStream().asUint8Array(), (b) => String.fromCharCode(b)).join(''));
   }
   return all.join('\n');
+}
+
+function collectStrings(obj: Obj, all: string[]) {
+  if (obj.isString()) all.push(obj.asString());
+  else if (obj.isArray() || obj.isDictionary()) obj.forEach((value) => void (value.isIndirect() || collectStrings(value, all)));
 }

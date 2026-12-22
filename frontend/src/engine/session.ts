@@ -3,12 +3,15 @@
 import * as mupdf from 'mupdf';
 import type { PDFDocument, PDFObject } from 'mupdf';
 import { addItems, lettersNotIn } from './addItems';
+import { checkText, lettersOf } from './checkText';
 import { changedPixels, takePicture, type Picture } from './compare';
 import { editText, previewEdit, type EditPreview } from './editText';
 import { changedWords, findElsewhere, type Place } from './elsewhere';
-import { readPage } from './lines';
+import { removeHiddenCopies } from './hiddenCopies';
+import { forgetPages, readLines, readPage } from './lines';
 import { redrawText } from './redrawText';
-import type { AddedItem, EditRequest, StandardFont, TextLine } from './types';
+import type { AddedItem, EditRequest, Point, StandardFont, TextLine } from './types';
+import { whatIsAt, type NotText } from './whatIsAt';
 
 export type OpenResult =
   | { status: 'open'; session: PdfSession }
@@ -24,10 +27,14 @@ export interface PdfInfo {
 }
 
 export type EditResult =
-  | { status: 'done'; method: 'exact' | 'redrawn'; font: string | null }
+  /** `cut`: part of the new text can't be seen, because of the edge of the page or of a box around it. */
+  | { status: 'done'; method: 'exact' | 'redrawn'; font: string | null; cut?: true }
   /** Other parts of the page would change too. Nothing has been changed yet. */
   | { status: 'confirm'; before: Picture; after: Picture }
   | { status: 'failed'; reason: string };
+
+const INVISIBLE =
+  'These words are invisible: a hidden text layer, usually over a scanned picture. What you see is the picture, so changing them would change nothing.';
 
 interface Snapshot {
   bytes: Uint8Array;
@@ -91,32 +98,53 @@ export class PdfSession {
     const { impossible, replacementFont } = previewEdit(this.doc, request);
     if (impossible.length) return { status: 'failed', reason: `No available font has ${impossible.join(' ')}` };
     const before = this.render(request.page, 2);
+    const lines = readLines(this.doc, request.page);
+    const old = lines[request.line].text;
+    const others = lettersOf(lines.filter((line) => line.id !== request.line));
+    const look = () => {
+      removeHiddenCopies(this.doc, request.page, old, request.text);
+      forgetPages(this.doc);
+      const after = this.render(request.page, 2);
+      return { after, ...checkText(others, lettersOf(readLines(this.doc, request.page)), request.text) };
+    };
+    const invisible = (after: Picture) => changedPixels(before, after, [], 1) === 0;
 
     const exact = this.attempt(() => {
       const result = editText(this.doc, request);
-      return result.ok && changedPixels(before, this.render(request.page, 2), [result.area]) === 0;
+      if (!result.ok) return null;
+      const now = look();
+      return now.othersKept && now.reads !== 'wrong' && changedPixels(before, now.after, [result.area]) === 0 ? now : null;
     });
     if (exact) {
+      if (invisible(exact.after) && old !== request.text) {
+        this.reopen();
+        return { status: 'failed', reason: INVISIBLE };
+      }
       this.keep(request.page);
-      return { status: 'done', method: 'exact', font: replacementFont };
+      return { status: 'done', method: 'exact', font: replacementFont, ...(exact.reads === 'cut' && { cut: true }) };
     }
     this.reopen();
 
+    // Redrawing would make invisible words visible, so see first whether taking them out changes anything.
+    const removed = this.attempt(() => redrawText(this.doc, { ...request, text: '' }).ok && this.render(request.page, 2));
+    this.reopen();
+    if (removed && invisible(removed)) return { status: 'failed', reason: INVISIBLE };
+
     const redrawn = this.attempt(() => {
       const result = redrawText(this.doc, request);
-      return result.ok ? { ...result, after: this.render(request.page, 2) } : result;
+      return result.ok ? { ...result, ...look() } : result;
     });
-    if (!redrawn?.ok) {
+    if (!redrawn?.ok || redrawn.reads === 'wrong') {
       this.reopen();
-      return { status: 'failed', reason: redrawn?.reason ?? "This line can't be changed." };
+      return { status: 'failed', reason: redrawn && !redrawn.ok ? redrawn.reason : "This line can't be changed." };
     }
-    const { after, area, font } = redrawn;
-    if (!acceptOtherChanges && changedPixels(before, after, [area]) > 0) {
+    const { after, area, font, othersKept, reads } = redrawn;
+    if (!acceptOtherChanges && (!othersKept || changedPixels(before, after, [area]) > 0)) {
       this.reopen();
       return { status: 'confirm', before, after };
     }
     this.keep(request.page);
-    return { status: 'done', method: 'redrawn', font };
+    return { status: 'done', method: 'redrawn', font, ...(reads === 'cut' && { cut: true }) };
   }
 
   /** PDFs come in endless variations: an unexpected error counts as not being able to make the change. */
@@ -127,6 +155,11 @@ export class PdfSession {
       console.error(error);
       return undefined;
     }
+  }
+
+  /** What is at a spot without a line of text, or null for empty paper. */
+  whatIsAt(page: number, point: Point): NotText | null {
+    return whatIsAt(this.doc, page, point);
   }
 
   /** Where the words an edit replaced still appear. */

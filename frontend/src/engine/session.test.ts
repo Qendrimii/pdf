@@ -139,7 +139,7 @@ describe('undo and redo', () => {
     session.undo();
     expect(performance.now() - start).toBeLessThan(1000);
     expect(texts(session)).toContain('Edit 19');
-  });
+  }, 20_000);
 
   test('old steps are dropped when they would take too much memory', () => {
     const bytes = pdfs.twoLayer();

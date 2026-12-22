@@ -10,6 +10,8 @@ export interface LineChar {
   quad: number[];
   /** Null for a space that is only a gap in the file, or when the page couldn't be matched. */
   glyph: Glyph | null;
+  /** False for letters hidden by the edge of a box around them, such as a table cell. */
+  visible: boolean;
 }
 
 export interface LineWithGlyphs extends TextLine {
@@ -43,6 +45,9 @@ const hex = (color: number[]) => {
   return '#' + rgb.map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
 };
 
+const HOW = 'preserve-whitespace,preserve-ligatures,ignore-actualtext';
+const placeOf = (text: string, origin: ArrayLike<number>) => `${text} ${origin[0].toFixed(2)} ${origin[1].toFixed(2)}`;
+
 function findLines(doc: PDFDocument, page: number): ReadPage {
   const drawing = readGlyphs(doc, page);
   const { glyphs } = drawing;
@@ -65,7 +70,10 @@ function findLines(doc: PDFDocument, page: number): ReadPage {
   let direction: Point = [1, 0];
   let skip = 0;
 
-  doc.loadPage(page).toStructuredText('preserve-whitespace,preserve-ligatures,ignore-actualtext').walk({
+  const visible = new Set<string>();
+  doc.loadPage(page).toStructuredText(HOW).walk({ onChar: (text, origin) => void visible.add(placeOf(text, origin)) });
+
+  doc.loadPage(page).toStructuredText(`${HOW},clip=no`).walk({
     beginLine(_bbox, _wmode, dir) {
       chars = [];
       look = null;
@@ -77,18 +85,19 @@ function findLines(doc: PDFDocument, page: number): ReadPage {
         skip--; // Part of the letters before it, such as the "i" of "fi".
         return;
       }
+      const seen = visible.has(placeOf(text, origin));
       const glyph = glyphAt(origin);
       if (glyph && glyph.text.length > text.length && glyph.text.startsWith(text)) {
         skip = [...glyph.text].length - [...text].length;
         text = glyph.text;
       }
       if (!look && !isSpace(text)) look = { font, size, color };
-      chars.push({ text: text.replace(/\u00a0/g, ' '), origin: [origin[0], origin[1]], quad: [...quad], glyph });
+      chars.push({ text: text.replace(/\u00a0/g, ' '), origin: [origin[0], origin[1]], quad: [...quad], glyph, visible: seen });
     },
     endLine() {
       while (chars.length && isSpace(chars[0].text)) chars.shift();
       while (chars.length && isSpace(chars.at(-1)!.text)) chars.pop();
-      if (!chars.length || !look) return;
+      if (!look || !chars.some((c) => c.visible && !isSpace(c.text))) return;
       const { font, size, color } = look;
       const name = font.getName().replace(/^[A-Z]{6}\+/, '');
       const xs = chars.flatMap((c) => [c.quad[0], c.quad[2], c.quad[4], c.quad[6]]);
