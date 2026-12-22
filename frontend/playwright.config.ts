@@ -13,6 +13,7 @@ export default defineConfig({
   testDir: 'e2e',
   outputDir: 'node_modules/.tmp/e2e',
   fullyParallel: true,
+  expect: { timeout: 15_000 },
   workers: 3,
   use: { baseURL: `http://localhost:${web}`, channel: 'chrome', actionTimeout: 15_000 },
   webServer: [

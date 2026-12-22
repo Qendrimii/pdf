@@ -7,7 +7,7 @@ interface ModalProps {
   onClose: () => void;
   title?: string;
   children: React.ReactNode;
-  size?: 'sm' | 'md' | 'lg' | 'xl';
+  size?: 'sm' | 'md' | 'lg' | 'xl' | 'wide';
 }
 
 export const Modal: React.FC<ModalProps> = ({
@@ -40,11 +40,15 @@ export const Modal: React.FC<ModalProps> = ({
     md: 'max-w-md',
     lg: 'max-w-lg',
     xl: 'max-w-xl',
+    wide: 'max-w-6xl!',
   };
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
         className={cn('modal-content', sizes[size])}
         onClick={(e) => e.stopPropagation()}
       >
@@ -52,6 +56,7 @@ export const Modal: React.FC<ModalProps> = ({
           <div className="flex items-center justify-between p-4 border-b">
             <h2 className="text-lg font-semibold">{title}</h2>
             <button
+              aria-label="Close"
               onClick={onClose}
               className="p-1 rounded-lg hover:bg-gray-100 transition-colors"
             >

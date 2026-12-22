@@ -1,13 +1,12 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { FileText, Merge, Scissors, Image } from 'lucide-react';
+import { FileText, Merge, Scissors } from 'lucide-react';
 import { cn } from '../../utils/cn';
 
 const navItems = [
-  { path: '/', label: 'Editor', icon: FileText },
+  { path: '/', label: 'Library', icon: FileText },
   { path: '/merge', label: 'Merge', icon: Merge },
   { path: '/split', label: 'Split', icon: Scissors },
-  { path: '/convert', label: 'Convert', icon: Image },
 ];
 
 export const Header: React.FC = () => {

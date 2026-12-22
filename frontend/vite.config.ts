@@ -9,7 +9,8 @@ export default defineConfig({
     host: 'localhost',
     port: Number(process.env.KENDRIX_WEB_PORT || 5173),
     strictPort: true,
-    proxy: { '/api': api },
+    // The address of this site is passed on unchanged: the API only answers requests that come from it.
+    proxy: { '/api': { target: api, changeOrigin: false } },
   },
   // MuPDF loads its .wasm file from beside its own script, so it must not be bundled elsewhere.
   optimizeDeps: { exclude: ['mupdf'] },
