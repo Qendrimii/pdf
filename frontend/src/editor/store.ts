@@ -8,6 +8,8 @@ import type { EditPreview } from '../engine/editText';
 import type { Place } from '../engine/elsewhere';
 import type { AddedItem, EditRequest, Keep, StandardFont, TextLine } from '../engine/types';
 import { library, type LibraryDocument } from '../library/api';
+import { files } from '../library/files';
+import { IS_PUBLIC } from '../mode';
 import { fitOnPage, type AddedText } from './look';
 import { addText, changeItems, clean, isDirty, pageOf, redone, undone, type History } from './history';
 
@@ -28,6 +30,8 @@ interface EditorState {
   problem: string;
   passwordNeeded: 'first' | 'again' | null;
   history: History;
+  /** The changes as they were when the file was last downloaded. Only counts in the public version, which can't save. */
+  downloaded: History | null;
   /** Counts the changes to each page, so it is drawn again after each one. */
   changes: Record<number, number>;
   /** Text typed on screen, or on its way to the engine, that isn't in the history yet. */
@@ -53,7 +57,7 @@ interface EditorState {
   download(): Promise<void>;
 }
 
-export const isUnsaved = (s: EditorState) => isDirty(s.history) || s.typing || s.pending > 0;
+export const isUnsaved = (s: EditorState) => (isDirty(s.history) && s.history !== s.downloaded) || s.typing || s.pending > 0;
 
 const empty = () => ({
   document: null,
@@ -61,6 +65,7 @@ const empty = () => ({
   problem: '',
   passwordNeeded: null,
   history: clean(),
+  downloaded: null,
   changes: {},
   typing: false,
   pending: 0,
@@ -120,9 +125,11 @@ export const useEditor = create<EditorState>()((set, get) => {
       get().close();
       const mine = visit;
       try {
-        const document = (await library.list()).find((d) => d.id === id);
-        if (!document) throw new Error('This document is not in the library any more.');
-        const bytes = await library.file(id, document.latest.number);
+        const document = (await files.list()).find((d) => d.id === id);
+        if (!document) {
+          throw new Error(IS_PUBLIC ? 'This PDF is not open any more, because files are never kept. Choose it again.' : 'This document is not in the library any more.');
+        }
+        const bytes = await files.file(id, document.latest.number);
         if (mine !== visit) return;
         file = bytes;
         set({ document });
@@ -259,6 +266,7 @@ export const useEditor = create<EditorState>()((set, get) => {
         try {
           const bytes = await pdf.export(history.items);
           saveAs(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }), `${document.name} (edited).pdf`);
+          if (IS_PUBLIC) set({ downloaded: history });
         } catch (error) {
           toast.error(`The file could not be made. ${messageOf(error)}`);
         } finally {

@@ -8,7 +8,7 @@ interface MainLayoutProps {
 
 export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
+    <div className="min-h-screen flex flex-col">
       <Header />
       <main className="flex-1">{children}</main>
       <Toaster
@@ -16,7 +16,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
         toastOptions={{
           duration: 4000,
           style: {
-            background: '#1e293b',
+            background: '#0e352b',
             color: '#fff',
           },
           success: {

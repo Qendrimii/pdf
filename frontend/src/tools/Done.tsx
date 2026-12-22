@@ -1,0 +1,69 @@
+import { Download } from 'lucide-react';
+import { useState } from 'react';
+import toast from 'react-hot-toast';
+import { useNavigate } from 'react-router-dom';
+import { Button } from '../components/common/Button';
+import { addForEditing } from '../library/files';
+import { fileSize } from '../library/format';
+import { sendTo } from './handoff';
+import { TOOLS, type Tool } from './list';
+import type { Result } from './result';
+
+const NEXT: Tool[] = [TOOLS.split, TOOLS.arrange, TOOLS.compress, TOOLS.pdfToPictures, TOOLS.addPassword, TOOLS.removePassword];
+
+/** The finished file, and what else can be done with it. */
+export function Done({ tool, result, onAgain }: { tool: Tool; result: Result; onAgain: () => void }) {
+  const navigate = useNavigate();
+  const [opening, setOpening] = useState(false);
+  const { name, bytes, url, note, password } = result;
+  const isPdf = name.endsWith('.pdf');
+  const file = () => new File([bytes as Uint8Array<ArrayBuffer>], name, { type: 'application/pdf' });
+  const next = NEXT.filter((t) => t !== tool && t !== (password === undefined ? TOOLS.removePassword : TOOLS.addPassword));
+
+  const edit = async () => {
+    setOpening(true);
+    try {
+      navigate(await addForEditing(file()));
+    } catch (error) {
+      toast.error((error as Error).message);
+      setOpening(false);
+    }
+  };
+
+  return (
+    <div className="paper max-w-xl p-6 sm:p-8">
+      <h2 className="text-2xl font-bold tracking-tight">{isPdf ? 'Your PDF is ready' : 'Your files are ready'}</h2>
+      <p className="mt-2 break-words text-gray-700">
+        {name} ({fileSize(bytes.length)})
+      </p>
+      {note && <p className="mt-1 text-gray-700">{note}</p>}
+      <div className="mt-6 flex flex-wrap gap-3">
+        <a href={url} download={name} className="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-6 py-3 font-medium text-white hover:bg-brand-700">
+          <Download className="h-5 w-5" /> Download
+        </a>
+        {isPdf && (
+          <Button size="lg" variant="outline" onClick={edit} isLoading={opening}>
+            Edit the text
+          </Button>
+        )}
+      </div>
+      {isPdf && (
+        <div className="mt-8">
+          <h3 className="font-medium">Do more with this PDF</h3>
+          <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
+            {next.map((t) => (
+              <li key={t.path}>
+                <button onClick={() => sendTo(navigate, t.path, { files: [file()], password })} className="text-brand-600 underline underline-offset-4 hover:text-brand-900">
+                  {t.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <button onClick={onAgain} className="mt-8 text-gray-600 underline underline-offset-4 hover:text-gray-900">
+        Start again
+      </button>
+    </div>
+  );
+}

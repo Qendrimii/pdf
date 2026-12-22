@@ -1,6 +1,7 @@
 // Text, pictures and highlights that have been added but not saved into the page yet.
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { LINE_HEIGHT, type AddedItem, type Point, type StandardFont } from '../engine/types';
+import { isSave, withCtrl } from './keys';
 import { measureText, SCREEN_FONTS, withSize, type AddedText } from './look';
 import { useEditor } from './store';
 
@@ -64,7 +65,7 @@ export function ItemView({ item, zoom, selected, onSelect }: { item: AddedItem; 
       onFocus={onSelect}
       onDoubleClick={() => setTyping(true)}
       {...drag(false)}
-      className={`absolute z-10 cursor-move touch-none select-none ${selected ? 'outline-2 outline-blue-500' : 'hover:outline-1 hover:outline-blue-300'}`}
+      className={`absolute z-10 cursor-move touch-none select-none ${selected ? 'outline-2 outline-brand-500' : 'hover:outline-1 hover:outline-brand-300'}`}
       style={{
         left: shown.x * zoom,
         top: shown.y * zoom,
@@ -80,7 +81,7 @@ export function ItemView({ item, zoom, selected, onSelect }: { item: AddedItem; 
         <div
           aria-label="Resize"
           {...drag(true)}
-          className="absolute -right-1.5 -bottom-1.5 h-3 w-3 cursor-nwse-resize touch-none rounded-full border-2 border-white bg-blue-600"
+          className="absolute -right-1.5 -bottom-1.5 h-3 w-3 cursor-nwse-resize touch-none rounded-full border-2 border-white bg-brand-600"
         />
       )}
     </div>
@@ -150,11 +151,11 @@ export function TextTyping({ item, zoom, onDone }: { item: AddedText; zoom: numb
       onBlur={() => void apply()}
       onPointerDown={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
-        e.stopPropagation();
+        if (!isSave(e)) e.stopPropagation();
         if (e.key === 'Escape') close();
-        if (e.key === 'Enter' && e.ctrlKey) void apply();
+        if (e.key === 'Enter' && withCtrl(e)) void apply();
       }}
-      className="absolute z-20 field-sizing-content resize-none overflow-hidden border-0 bg-white/70 p-0 outline-2 outline-blue-500"
+      className="absolute z-20 field-sizing-content resize-none overflow-hidden border-0 bg-white/70 p-0 outline-2 outline-brand-500"
       style={{ ...textStyle(item, zoom), left: item.x * zoom, top: item.y * zoom, minWidth: 40 }}
     />
   );

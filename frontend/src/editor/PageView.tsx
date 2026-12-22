@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type R
 import toast from 'react-hot-toast';
 import type { AddedItem, Point, TextLine } from '../engine/types';
 import type { NotText } from '../engine/whatIsAt';
+import { useNear } from '../utils/useNear';
 import { ItemView, TextTyping } from './Items';
 import { LineEditor } from './LineEditor';
 import { drawPicture, type AddedText } from './look';
@@ -24,17 +25,6 @@ interface Props {
   onToolUsed: () => void;
   selected: string | null;
   onSelect: (id: string | null) => void;
-}
-
-/** True once the element is on screen or close to it. */
-function useNear(box: RefObject<HTMLElement | null>): boolean {
-  const [near, setNear] = useState(false);
-  useEffect(() => {
-    const observer = new IntersectionObserver((entries) => setNear(entries.at(-1)!.isIntersecting), { rootMargin: '600px' });
-    observer.observe(box.current!);
-    return () => observer.disconnect();
-  }, [box]);
-  return near;
 }
 
 /** Draws a page, again whenever it changes. */
@@ -153,7 +143,7 @@ export function PageView({ page, size, zoom, tool, onToolUsed, selected, onSelec
               key={`${line.id} ${line.origin}`}
               aria-label={`Edit: ${line.text}`}
               onClick={() => setEditing(line)}
-              className="absolute cursor-text rounded-xs hover:bg-blue-500/10 hover:outline-1 hover:outline-blue-500"
+              className="absolute cursor-text rounded-xs hover:bg-brand-500/10 hover:outline-1 hover:outline-brand-500"
               style={{
                 left: line.bbox[0] * zoom,
                 top: line.bbox[1] * zoom,
@@ -197,7 +187,7 @@ export function Thumbnail({ page, size, current, onChoose }: { page: number; siz
     <button ref={box} aria-label={`Go to page ${page + 1}`} aria-current={current} onClick={onChoose} className="block text-center text-xs text-gray-500">
       <canvas
         ref={canvas}
-        className={`bg-white shadow-sm ${current ? 'outline-2 outline-blue-500' : ''}`}
+        className={`bg-white shadow-sm ${current ? 'outline-2 outline-brand-500' : ''}`}
         style={{ width, height: (width * size.height) / size.width }}
       />
       <span className="mt-1 block">{page + 1}</span>

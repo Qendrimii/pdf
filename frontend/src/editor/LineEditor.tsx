@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { AlignCenter, AlignLeft, AlignRight, Check, Trash2, X } from 'lucide-react';
 import type { EditPreview } from '../engine/editText';
 import type { Keep, TextLine } from '../engine/types';
+import { isSave } from './keys';
 import { screenFont } from './look';
 import { useEditor } from './store';
 
@@ -122,11 +123,11 @@ export function LineEditor({ page, line, zoom, onClose }: { page: number; line: 
             setProblem('');
           }}
           onKeyDown={(e) => {
-            e.stopPropagation();
+            if (!isSave(e)) e.stopPropagation();
             if (e.key === 'Enter') void apply(text);
             if (e.key === 'Escape') close();
           }}
-          className="absolute field-sizing-content max-w-none bg-white p-0 whitespace-pre outline-2 outline-offset-2 outline-blue-500"
+          className="absolute field-sizing-content max-w-none bg-white p-0 whitespace-pre outline-2 outline-offset-2 outline-brand-500"
           style={{
             ...across,
             top: -size,
@@ -142,11 +143,11 @@ export function LineEditor({ page, line, zoom, onClose }: { page: number; line: 
         />
       </div>
       <div
-        className="absolute w-max max-w-md rounded-lg border border-gray-200 bg-white p-1 text-sm shadow-lg"
-        style={{ left: x0 * zoom, top: y1 * zoom + 8, pointerEvents: 'auto' }}
+        className="absolute w-max max-w-[min(28rem,100%)] rounded-lg border border-gray-200 bg-white p-1 text-sm shadow-lg"
+        style={{ left: `clamp(0px, ${x0 * zoom}px, max(0px, 100% - 25rem))`, top: y1 * zoom + 8, pointerEvents: 'auto' }}
         onMouseDown={(e) => e.preventDefault()} // Keeps the cursor in the text.
       >
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           <span className="pl-1 text-gray-500">Keep</span>
           {KEEPS.map(({ keep: value, label, Icon }) => (
             <button
@@ -155,7 +156,7 @@ export function LineEditor({ page, line, zoom, onClose }: { page: number; line: 
               title={label}
               aria-pressed={keep === value}
               onClick={() => setKeep(value)}
-              className={`${button} ${keep === value ? 'bg-blue-50 text-blue-600' : ''}`}
+              className={`${button} ${keep === value ? 'bg-brand-50 text-brand-600' : ''}`}
             >
               <Icon className="h-4 w-4" />
             </button>
@@ -167,7 +168,7 @@ export function LineEditor({ page, line, zoom, onClose }: { page: number; line: 
           <button className={button} onClick={close}>
             <X className="h-4 w-4" /> Cancel
           </button>
-          <button className="flex items-center gap-1 rounded-md bg-blue-600 px-3 py-1 text-white hover:bg-blue-700" onClick={() => void apply(text)}>
+          <button className="flex items-center gap-1 rounded-md bg-brand-600 px-3 py-1 text-white hover:bg-brand-700" onClick={() => void apply(text)}>
             <Check className="h-4 w-4" /> OK
           </button>
         </div>

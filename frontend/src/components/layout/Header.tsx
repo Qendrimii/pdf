@@ -1,60 +1,26 @@
-import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { FileText, Merge, Scissors } from 'lucide-react';
-import { cn } from '../../utils/cn';
 
-const navItems = [
-  { path: '/', label: 'Library', icon: FileText },
-  { path: '/merge', label: 'Merge', icon: Merge },
-  { path: '/split', label: 'Split', icon: Scissors },
-];
-
-export const Header: React.FC = () => {
-  const location = useLocation();
-
+export function Header() {
+  const { pathname } = useLocation();
   return (
-    <header className="bg-white border-b border-gray-200 sticky top-0 z-40">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
-          <div className="flex items-center gap-8">
-            <Link to="/" className="flex items-center gap-2">
-              <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
-                <FileText className="w-5 h-5 text-white" />
-              </div>
-              <span className="text-xl font-bold text-gray-900">Kendrix PDF</span>
-            </Link>
-
-            <nav className="hidden md:flex items-center gap-1">
-              {navItems.map(({ path, label, icon: Icon }) => (
-                <Link
-                  key={path}
-                  to={path}
-                  className={cn(
-                    'flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors',
-                    location.pathname === path
-                      ? 'bg-blue-50 text-blue-600'
-                      : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-                  )}
-                >
-                  <Icon className="w-4 h-4" />
-                  {label}
-                </Link>
-              ))}
-            </nav>
-          </div>
-
-          <div className="flex items-center gap-4">
-            <a
-              href="https://github.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-sm text-gray-500 hover:text-gray-700"
-            >
-              GitHub
-            </a>
-          </div>
-        </div>
+    <header className="sticky top-0 z-40 border-b border-brand-100 bg-white">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+        <Link to="/" className="flex items-center gap-2.5 text-xl font-bold tracking-tight">
+          {/* A sheet on the mat, with one line marked. */}
+          <svg viewBox="0 0 32 32" className="h-8 w-8" aria-hidden>
+            <rect width="32" height="32" rx="5" className="fill-brand-600" />
+            <path d="M9 5h14v22H9z" fill="#fff" />
+            <path d="M12 10h8M12 21h8" className="stroke-brand-200" strokeWidth="2" />
+            <path d="M12 14h8v3.5h-8z" className="fill-marker" />
+          </svg>
+          Kendrix PDF
+        </Link>
+        {pathname !== '/' && (
+          <Link to="/" className="text-brand-600 underline underline-offset-4 hover:text-brand-900">
+            All tools
+          </Link>
+        )}
       </div>
     </header>
   );
-};
+}

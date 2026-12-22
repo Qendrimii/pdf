@@ -84,10 +84,15 @@ test('says when the library is not running, and recovers', async ({ page }) => {
   await expect(page.getByText('The library is not running')).toHaveCount(0);
 });
 
-test('merge and split are still there, and convert is gone', async ({ page }) => {
-  await page.goto('/merge');
-  await expect(page.getByRole('heading', { name: /merge/i }).first()).toBeVisible();
-  await page.goto('/split');
-  await expect(page.getByRole('heading', { name: /split/i }).first()).toBeVisible();
-  await expect(page.getByRole('navigation').getByRole('link')).toHaveText(['Library', 'Merge', 'Split']);
+test('the tools are listed, and what they make can go into the library', async ({ page }) => {
+  const name = uniqueName('Pages');
+  await page.goto('/');
+  await page.getByRole('link', { name: /^Arrange pages/ }).click();
+  await page.locator('input[type=file]').setInputFiles(pdfFile(name, twoLayer()));
+  await page.getByRole('button', { name: 'Remove page 1' }).click();
+  await page.getByRole('button', { name: 'Make the new PDF' }).click();
+  await page.getByRole('button', { name: 'Edit the text' }).click();
+  await expect(page).toHaveURL(/\/documents\/\w+/);
+  await page.goto('/');
+  await expect(row(page, `${name} (arranged)`)).toContainText('1 page');
 });

@@ -5,12 +5,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { FileText, FolderOpen } from 'lucide-react';
 import { Button } from '../components/common/Button';
 import { Modal } from '../components/common/Modal';
-import { openPdf } from '../engine/client';
+import { ToolList } from '../tools/ToolList';
 import { fileUrl, library, type LibraryDocument, type Version } from './api';
+import { addForEditing } from './files';
 import { fileSize, pages, when } from './format';
 import { Menu } from './Menu';
-
-const LARGEST = 100 * 1024 * 1024;
 
 type Dialog = { kind: 'rename' | 'versions' | 'delete'; document: LibraryDocument };
 
@@ -22,27 +21,22 @@ export function LibraryPage() {
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const closeDialog = useCallback(() => setDialog(null), []);
 
-  const load = useCallback(async () => {
+  const load = async () => {
     try {
       setDocuments(await library.list());
       setProblem('');
     } catch (error) {
       setProblem((error as Error).message);
     }
+  };
+  useEffect(() => {
+    library.list().then(setDocuments, (error: Error) => setProblem(error.message));
   }, []);
-  useEffect(() => void load(), [load]);
 
   const add = async (file: File) => {
-    if (file.size > LARGEST) return toast.error(`${file.name} is larger than 100 MB.`);
     setAdding(file.name);
     try {
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      const opened = await openPdf(bytes);
-      if (opened.status === 'invalid') throw new Error(`${file.name} is not a PDF, or it is damaged. Nothing was added.`);
-      const pageCount = opened.status === 'open' ? opened.pdf.info.pages.length : null;
-      if (opened.status === 'open') opened.pdf.close();
-      const document = await library.add(file.name.replace(/\.pdf$/i, ''), bytes, pageCount);
-      navigate(`/documents/${document.id}`);
+      navigate(await addForEditing(file));
     } catch (error) {
       toast.error((error as Error).message);
       setAdding('');
@@ -92,8 +86,8 @@ export function LibraryPage() {
           <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white">
             {documents.map((document) => (
               <li key={document.id} className="flex items-center gap-4 px-4 py-3 text-sm text-gray-500 hover:bg-gray-50">
-                <FileText className="h-5 w-5 shrink-0 text-blue-600" />
-                <Link to={`/documents/${document.id}`} className="min-w-0 flex-1 truncate font-medium text-gray-900 hover:text-blue-600">
+                <FileText className="h-5 w-5 shrink-0 text-brand-600" />
+                <Link to={`/documents/${document.id}`} className="min-w-0 flex-1 truncate font-medium text-gray-900 hover:text-brand-600">
                   {document.name}
                 </Link>
                 <span className="w-20 text-right">{pages(document.latest.pageCount)}</span>
@@ -113,10 +107,13 @@ export function LibraryPage() {
         )}
 
         <p
-          className={`mt-6 rounded-lg border-2 border-dashed p-10 text-center text-gray-500 ${isDragActive ? 'border-blue-500 bg-blue-50' : 'border-gray-300'}`}
+          className={`mt-6 rounded-lg border-2 border-dashed p-10 text-center text-gray-500 ${isDragActive ? 'border-brand-500 bg-brand-50' : 'border-gray-300'}`}
         >
           Drop a PDF anywhere on this page
         </p>
+
+        <h2 className="mt-12 mb-2 text-xl font-bold tracking-tight">Tools</h2>
+        <ToolList />
       </div>
 
       {dialog?.kind === 'rename' && (
@@ -196,7 +193,7 @@ function VersionsDialog({ document, onClose }: { document: LibraryDocument; onCl
                   href={fileUrl(document.id, version.number)}
                   download={`${document.name} (version ${version.number}).pdf`}
                   aria-label={`Download version ${version.number}`}
-                  className="text-blue-600 hover:underline"
+                  className="text-brand-600 hover:underline"
                 >
                   Download
                 </a>

@@ -412,3 +412,14 @@ test.describe('unusual documents', () => {
     await expect(page.getByRole('alert')).toContainText('not in the library');
   });
 });
+
+test('Ctrl+S or Cmd+S while still typing saves what was typed', async ({ page }) => {
+  await addPdf(page, uniqueName('Shortcut'), pdfs.twoLayer());
+  for (const [i, [from, to, keys]] of [['12 March 2026', '15 April 2026', 'Control+s'], ['7,400.00', '8,100.00', 'Meta+s']].entries()) {
+    await page.getByRole('button', { name: `Edit: ${from}`, exact: true }).click();
+    await page.getByRole('textbox', { name: 'Text of this line' }).fill(to);
+    await page.keyboard.press(keys);
+    await expect(page.getByText(`Saved as version ${i + 2}`)).toBeVisible();
+    await expect(page.getByRole('button', { name: `Edit: ${to}`, exact: true })).toBeVisible();
+  }
+});
