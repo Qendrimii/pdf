@@ -5,34 +5,33 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "echo 'Already built'",
-    "build:dev": "tsc -b && vite build",
+    "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "typecheck": "tsc -b"
   },
   "dependencies": {
     "@pdf-lib/fontkit": "^1.1.1",
-    "axios": "^1.13.2",
     "clsx": "^2.1.1",
-    "fabric": "^7.1.0",
     "file-saver": "^2.0.5",
     "jszip": "^3.10.1",
     "lucide-react": "^0.562.0",
+    "mupdf": "^1.28.6",
     "pdf-lib": "^1.17.1",
-    "pdfjs-dist": "^5.4.530",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-dropzone": "^14.3.8",
     "react-hot-toast": "^2.6.0",
-    "react-pdf": "^10.3.0",
     "react-router-dom": "^7.12.0",
     "tailwind-merge": "^3.4.0",
     "zustand": "^5.0.9"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4.1.18",
-    "@types/fabric": "^5.3.11",
     "@types/file-saver": "^2.0.7",
     "@types/node": "^24.10.1",
     "@types/react": "^19.2.5",
@@ -47,6 +46,7 @@
     "tailwindcss": "^4.1.18",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.46.4",
-    "vite": "^7.2.4"
+    "vite": "^7.2.4",
+    "vitest": "^3.2.7"
   }
 }
