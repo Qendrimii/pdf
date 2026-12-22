@@ -1,0 +1,13 @@
+// What the screens and the worker say to each other.
+export const REMOTE = ['render', 'read', 'preview', 'edit', 'elsewhere', 'lettersNotIn', 'undoSteps', 'undo', 'redo', 'export'] as const;
+export type Remote = (typeof REMOTE)[number];
+
+export interface Request {
+  id: number;
+  method: Remote | 'open';
+  args: unknown[];
+}
+export type Reply = { id: number; value: unknown } | { id: number; error: string };
+
+/** The id of the worker's first message, sent when it can take requests. */
+export const READY = 0;

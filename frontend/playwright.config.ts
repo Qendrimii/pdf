@@ -1,0 +1,22 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { defineConfig } from '@playwright/test';
+
+// Its own ports and an empty library, so tests never touch the owner's documents.
+const [api, web] = ['8100', '5273'];
+process.env.KENDRIX_DATA_DIR ??= mkdtempSync(path.join(tmpdir(), 'kendrix-e2e-'));
+const env = { KENDRIX_DATA_DIR: process.env.KENDRIX_DATA_DIR, KENDRIX_API_PORT: api, KENDRIX_WEB_PORT: web };
+const server = { env, timeout: 90_000, reuseExistingServer: true };
+
+export default defineConfig({
+  testDir: 'e2e',
+  outputDir: 'node_modules/.tmp/e2e',
+  fullyParallel: true,
+  workers: 3,
+  use: { baseURL: `http://localhost:${web}`, channel: 'chrome', actionTimeout: 15_000 },
+  webServer: [
+    { ...server, command: 'node ../scripts/api.mjs', url: `http://127.0.0.1:${api}/api/documents` },
+    { ...server, command: 'npm run dev', url: `http://localhost:${web}` },
+  ],
+});
