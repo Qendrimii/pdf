@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
@@ -20,6 +20,19 @@ const RULES = [
 
 const HOME = 'Change the words in a PDF, merge, split, compress and more. Free, and your files never leave your device.';
 
+/** The licences of everything the public version ships ask for their text to be passed on. */
+function licences(): string {
+  const { packages } = JSON.parse(readFileSync('package-lock.json', 'utf8')) as { packages: Record<string, { dev?: boolean }> };
+  const texts = Object.entries(packages)
+    .filter(([place, { dev }]) => place && !dev && existsSync(place))
+    .map(([place]) => {
+      const { name, version, license } = JSON.parse(readFileSync(path.join(place, 'package.json'), 'utf8')) as Record<string, string>;
+      const file = readdirSync(place).find((entry) => /^licen[cs]e/i.test(entry));
+      return `${name} ${version} (${license})\n\n${file ? readFileSync(path.join(place, file), 'utf8') : ''}`;
+    });
+  return [...new Set(texts)].join(`\n${'-'.repeat(72)}\n\n`);
+}
+
 /** Any simple web host can serve the public version: every tool gets a page of its own, with its own title and description. */
 function publicPages(): Plugin {
   let out = '';
@@ -40,6 +53,7 @@ function publicPages(): Plugin {
       }
       // Shown for any other address, such as a document that was open before a reload.
       writeFileSync(path.join(out, '404.html'), home);
+      writeFileSync(path.join(out, 'licences.txt'), licences());
     },
   };
 }

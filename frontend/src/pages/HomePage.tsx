@@ -50,7 +50,11 @@ export function HomePage() {
           <a href={SOURCE_CODE} className="text-brand-600 underline underline-offset-4">
             source code
           </a>{' '}
-          is open to everyone under the AGPL licence, and it uses the MuPDF engine.
+          is open to everyone under the AGPL licence. It uses the MuPDF engine and{' '}
+          <a href="/licences.txt" className="text-brand-600 underline underline-offset-4">
+            other open-source parts
+          </a>
+          .
         </p>
       </footer>
     </>
