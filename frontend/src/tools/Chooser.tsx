@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useDropzone, type Accept } from 'react-dropzone';
-import toast from 'react-hot-toast';
 import { Button } from '../components/common/Button';
+import { refuse } from './refuse';
 
 interface Props {
   label: string;
@@ -22,8 +22,7 @@ export function Chooser({ label, accept, multiple = false, busy, onFiles, childr
     noClick: true,
     noKeyboard: true,
     onDropAccepted: onFiles,
-    onDropRejected: ([{ file }, ...more]) =>
-      toast.error(more.length && !multiple ? 'Choose one file at a time.' : `${file.name} can't be used here. ${label} instead.`),
+    onDropRejected: refuse(accept),
   });
   return (
     <div

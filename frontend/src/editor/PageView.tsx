@@ -5,6 +5,7 @@ import type { NotText } from '../engine/whatIsAt';
 import { useNear } from '../utils/useNear';
 import { ItemView, TextTyping } from './Items';
 import { LineEditor } from './LineEditor';
+import { newId } from '../utils/newId';
 import { drawPicture, type AddedText } from './look';
 import { useEditor } from './store';
 
@@ -77,7 +78,7 @@ export function PageView({ page, size, zoom, tool, onToolUsed, selected, onSelec
     const { left, top } = box.current!.getBoundingClientRect();
     return [(event.clientX - left) / zoom, (event.clientY - top) / zoom];
   };
-  const place = (kind: 'text' | 'highlight', x: number, y: number) => ({ id: crypto.randomUUID(), page, x, y, width: 0, height: 0, kind });
+  const place = (kind: 'text' | 'highlight', x: number, y: number) => ({ id: newId(), page, x, y, width: 0, height: 0, kind });
 
   const onPointerDown = (event: PointerEvent) => {
     // A click that only finishes something else asks for nothing.

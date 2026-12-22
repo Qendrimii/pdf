@@ -15,6 +15,13 @@ export function Frame({ tool, children }: { tool: Tool; children: ReactNode }) {
   );
 }
 
+/** Something to know before going on. */
+export const Note = ({ children }: { children: ReactNode }) => (
+  <p role="status" className="paper mb-8 max-w-xl px-4 py-3">
+    {children}
+  </p>
+);
+
 /** The settings and the button, always in reach at the bottom of the screen. */
 export const Bar = ({ progress, children }: { progress?: string; children: ReactNode }) => (
   <div className="paper sticky bottom-4 z-10 mx-auto mt-10 flex w-fit max-w-full flex-wrap items-center justify-center gap-x-6 gap-y-3 px-5 py-4">

@@ -5,6 +5,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { FileText, FolderOpen } from 'lucide-react';
 import { Button } from '../components/common/Button';
 import { Modal } from '../components/common/Modal';
+import { PDFS } from '../tools/accept';
+import { refuse } from '../tools/refuse';
 import { ToolList } from '../tools/ToolList';
 import { fileUrl, library, type LibraryDocument, type Version } from './api';
 import { addForEditing } from './files';
@@ -45,6 +47,7 @@ export function LibraryPage() {
 
   const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
     onDrop: ([file]) => file && void add(file),
+    onDropRejected: refuse(PDFS),
     multiple: false,
     noClick: true,
     noKeyboard: true,

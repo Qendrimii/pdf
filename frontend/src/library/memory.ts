@@ -1,3 +1,4 @@
+import { newId } from '../utils/newId';
 import type { library, LibraryDocument } from './api';
 
 let open: { document: LibraryDocument; bytes: Uint8Array } | null = null;
@@ -9,7 +10,7 @@ export const memory: Pick<typeof library, 'list' | 'add' | 'file'> = {
   add: async (name, bytes, pageCount) => {
     const now = new Date().toISOString();
     const latest = { number: 1, pageCount, size: bytes.length, sha256: '', createdAt: now };
-    const document = { id: crypto.randomUUID(), name, createdAt: now, updatedAt: now, latest };
+    const document = { id: newId(), name, createdAt: now, updatedAt: now, latest };
     open = { document, bytes };
     return document;
   },

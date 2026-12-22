@@ -1,42 +1,89 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
+import { useLeaveQuestion } from '../components/common/useLeaveQuestion';
 
-/** A finished file. */
-export interface Result {
+/** What a tool made. */
+interface Made {
   name: string;
   bytes: Uint8Array;
-  url: string;
   note?: string;
   /** What the file is locked with. */
   password?: string;
+}
+
+/** A finished file, ready to download. */
+export interface Result extends Made {
+  url: string;
+  downloaded: boolean;
 }
 
 const TYPES: Record<string, string> = { pdf: 'application/pdf', zip: 'application/zip', jpg: 'image/jpeg', png: 'image/png' };
 let lastUrl = '';
 
 /** Only the newest result keeps taking up memory. */
-export function resultOf(name: string, bytes: Uint8Array, more: Pick<Result, 'note' | 'password'> = {}): Result {
+function urlOf({ name, bytes }: Made): string {
   URL.revokeObjectURL(lastUrl);
-  lastUrl = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: TYPES[name.split('.').pop()!] }));
-  return { name, bytes, url: lastUrl, ...more };
+  return (lastUrl = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: TYPES[name.split('.').pop()!] })));
 }
 
-/** Runs a tool's work, and holds what came out of it. */
-export function useResult() {
+export const resultOf = (name: string, bytes: Uint8Array, more: Pick<Made, 'note' | 'password'> = {}): Made => ({ name, bytes, ...more });
+
+export type Work = (say: (progress: string) => void) => Promise<Made | null>;
+
+/** Runs a tool's work, holds what came out of it, and asks before any of that is lost. Changes only count if they are `worthKeeping`. */
+export function useResult(worthKeeping = true) {
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
   /** How far long work is. */
   const [progress, setProgress] = useState('');
-  const make = async (work: (say: (progress: string) => void) => Promise<Result | null>) => {
+  const [changed, setChanged] = useState(false);
+  const run = useRef(0);
+  useEffect(() => () => void run.current++, []);
+
+  const { ask, question } = useLeaveQuestion(() => (changed && worthKeeping) || (!!result && !result.downloaded), {
+    title: 'This is not downloaded yet',
+    text: 'If you go on, what you did here will be lost.',
+    leave: 'Go on without it',
+  });
+
+  const make = async (work: Work) => {
+    const mine = ++run.current;
+    /** False once something else was started, or the file was put away: then nobody waits for this any more. */
+    const wanted = () => mine === run.current;
     setBusy(true);
     try {
-      setResult(await work(setProgress));
+      const made = await work((progress) => wanted() && setProgress(progress));
+      if (!wanted()) return;
+      setResult(made && { ...made, url: urlOf(made), downloaded: false });
     } catch (error) {
-      toast.error((error as Error).message, { duration: 8000 });
+      if (wanted()) toast.error((error as Error).message, { duration: 8000 });
     } finally {
-      setBusy(false);
-      setProgress('');
+      if (wanted()) {
+        setBusy(false);
+        setProgress('');
+      }
     }
   };
-  return { result, busy, progress, make, clear: () => setResult(null) };
+  return {
+    result,
+    busy,
+    progress,
+    make,
+    /** Tells that something was changed. */
+    touch: useCallback(() => setChanged(true), []),
+    onDownload: () => {
+      setChanged(false);
+      setResult((now) => now && { ...now, downloaded: true });
+    },
+    back: () => setResult(null),
+    clear: () => {
+      run.current++;
+      setBusy(false);
+      setProgress('');
+      setChanged(false);
+      setResult(null);
+    },
+    ask,
+    question,
+  };
 }

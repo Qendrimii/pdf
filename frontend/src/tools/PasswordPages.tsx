@@ -50,7 +50,9 @@ function RemovePassword({ file: { name, password, pdf }, busy, make }: Work) {
   if (password === undefined) {
     return (
       <p role="status" className="paper max-w-md p-6">
-        This PDF doesn't ask for a password, so there is nothing to remove.
+        {pdf.info.canEdit
+          ? "This PDF doesn't ask for a password, so there is nothing to remove."
+          : "This PDF opens without a password, but its settings don't allow changes. This tool can't lift that."}
       </p>
     );
   }

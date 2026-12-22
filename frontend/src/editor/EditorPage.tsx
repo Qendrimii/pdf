@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import toast from 'react-hot-toast';
-import { Link, useBlocker, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Download, Highlighter, Image, MousePointer2, PenLine, Redo2, Save, Trash2, Type, Undo2, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { Button } from '../components/common/Button';
 import { Modal } from '../components/common/Modal';
 import { PasswordDialog } from '../components/common/PasswordDialog';
+import { useLeaveQuestion } from '../components/common/useLeaveQuestion';
 import { SignaturePad } from '../components/editor/SignaturePad';
 import type { Picture } from '../engine/compare';
 import type { Place } from '../engine/elsewhere';
 import type { AddedItem, StandardFont } from '../engine/types';
 import { IS_PUBLIC } from '../mode';
+import { newId } from '../utils/newId';
 import { isSave, withCtrl } from './keys';
 import { drawPicture, FONT_NAMES, measureText, withSize } from './look';
 import { PageView, Thumbnail, type Tool } from './PageView';
@@ -124,7 +126,7 @@ function Workspace() {
       const paper = pageElement(page)!.getBoundingClientRect();
       const middle = (view.top + view.height / 2 - paper.top) / zoom;
       const y = Math.min(Math.max(0, middle - height / 2), pageHeight - height);
-      const added: AddedItem = { id: crypto.randomUUID(), page, x: (pageWidth - width) / 2, y, width, height, kind: 'image', data };
+      const added: AddedItem = { id: newId(), page, x: (pageWidth - width) / 2, y, width, height, kind: 'image', data };
       useEditor.getState().changeItems((items) => [...items, added]);
       setSelected(added.id);
       setTool('edit');
@@ -397,29 +399,17 @@ function PictureView({ title, picture }: { title: string; picture: Picture }) {
   );
 }
 
-/** Asks before unsaved changes are left behind. */
+/** Asks before unsaved changes are left behind, or a file that a tool made and nobody has downloaded. The library keeps such a file. */
 function LeaveGuard() {
-  const unsaved = useEditor(isUnsaved);
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => isUnsaved(useEditor.getState()) && currentLocation.pathname !== nextLocation.pathname);
-  useEffect(() => {
-    if (!unsaved) return;
-    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', ask);
-    return () => window.removeEventListener('beforeunload', ask);
-  }, [unsaved]);
-
-  if (blocker.state !== 'blocked') return null;
-  return (
-    <Modal isOpen onClose={blocker.reset} title={IS_PUBLIC ? 'Leave without downloading?' : 'Leave without saving?'}>
-      <p className="mb-4 text-sm text-gray-600">{IS_PUBLIC ? 'Your changes are not downloaded yet, and they will be lost.' : 'Your changes since the last save will be lost.'}</p>
-      <div className="flex justify-end gap-2">
-        <Button variant="outline" onClick={blocker.reset}>
-          Stay
-        </Button>
-        <Button variant="danger" onClick={blocker.proceed}>
-          {IS_PUBLIC ? 'Leave without downloading' : 'Leave without saving'}
-        </Button>
-      </div>
-    </Modal>
+  const { state } = useLocation();
+  const justMade = IS_PUBLIC && !!(state as { unsaved?: boolean } | null)?.unsaved;
+  const atRisk = (editor = useEditor.getState()) => isUnsaved(editor) || (justMade && !editor.downloaded);
+  useEditor(atRisk);
+  const { question } = useLeaveQuestion(
+    atRisk,
+    IS_PUBLIC
+      ? { title: 'Leave without downloading?', text: 'This PDF is not downloaded yet, and your work on it will be lost.', leave: 'Leave without downloading' }
+      : { title: 'Leave without saving?', text: 'Your changes since the last save will be lost.', leave: 'Leave without saving' },
   );
+  return question;
 }

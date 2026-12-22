@@ -96,3 +96,15 @@ test('the tools are listed, and what they make can go into the library', async (
   await page.goto('/');
   await expect(row(page, `${name} (arranged)`)).toContainText('1 page');
 });
+
+test('several PDFs dropped at once are not ignored without a word', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Open a PDF' })).toBeVisible();
+  const dropped = await page.evaluateHandle(() => {
+    const files = new DataTransfer();
+    for (const name of ['One.pdf', 'Two.pdf']) files.items.add(new File(['x'], name, { type: 'application/pdf' }));
+    return files;
+  });
+  await page.getByRole('heading', { name: 'Library' }).dispatchEvent('drop', { dataTransfer: dropped });
+  await expect(page.getByText('Choose one file at a time.')).toBeVisible();
+});

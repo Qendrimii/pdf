@@ -7,6 +7,8 @@ export const GRID = 'grid grid-cols-[repeat(auto-fill,9.5rem)] justify-evenly ga
 
 interface Props<T> {
   items: T[];
+  /** While the cards are being used, nothing about them can change. */
+  locked: boolean;
   onOrder: (items: T[]) => void;
   nameOf: (item: T) => string;
   /** What is dragged. */
@@ -16,7 +18,7 @@ interface Props<T> {
 }
 
 /** Cards that can be put in another order by mouse, touch or keyboard. */
-export function SortableGrid<T extends { id: string }>({ items, onOrder, nameOf, picture, below }: Props<T>) {
+export function SortableGrid<T extends { id: string }>({ items, locked, onOrder, nameOf, picture, below }: Props<T>) {
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }), // A quick swipe still scrolls.
@@ -29,7 +31,7 @@ export function SortableGrid<T extends { id: string }>({ items, onOrder, nameOf,
   return (
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
       <SortableContext items={items} strategy={rectSortingStrategy}>
-        <ul className={GRID}>
+        <ul className={GRID} inert={locked}>
           {items.map((item) => (
             <Card key={item.id} id={item.id} name={nameOf(item)} picture={picture(item)} below={below(item)} />
           ))}

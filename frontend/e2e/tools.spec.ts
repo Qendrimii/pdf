@@ -3,8 +3,9 @@ import JSZip from 'jszip';
 import * as mupdf from 'mupdf';
 import { PdfSession } from '../src/engine/session';
 import { linked, locked, photo, twoLayer } from '../src/engine/testing/pdfs';
+import { everything } from '../src/engine/testing/raw';
 import { combine } from '../src/engine/tools';
-import { expect, pdfFile, test } from './local';
+import { download, expect, pdfFile, test } from './local';
 
 const png = (name: string, width: number, height: number) => ({ name, mimeType: 'image/png', buffer: Buffer.from(photo(width, height).data) });
 const choose = (page: Page, ...files: { name: string; mimeType: string; buffer: Buffer }[]) => page.locator('input[type=file]').setInputFiles(files);
@@ -37,7 +38,7 @@ test('the home page opens a PDF for editing, and Download gives the changed file
   await expect(page.getByRole('dialog')).toContainText('not downloaded');
   await page.getByRole('button', { name: 'Stay' }).click();
   const started = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Download' }).click();
+  await page.getByRole('button', { name: 'Download', exact: true }).click();
   expect((await started).suggestedFilename()).toBe('Offer (edited).pdf');
   await page.getByRole('link', { name: 'All tools' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Change the words in a PDF');
@@ -138,8 +139,9 @@ test('compress: shows how much was saved, and says when there is nothing to gain
   const { name, bytes } = await result(page);
   expect(name).toBe('Photos (compressed).pdf');
   expect(bytes.length).toBeLessThan(big.length / 3);
-  await expect(page.getByText(/smaller/)).toBeVisible();
+  await expect(page.getByText(/% smaller/)).toBeVisible();
   await page.getByRole('button', { name: 'Start again' }).click();
+  await page.getByRole('button', { name: 'Go on without it' }).click();
   await choose(page, pdfFile('Text', linked()));
   await page.getByRole('button', { name: 'Compress' }).click();
   await expect(page.getByText('already as small')).toBeVisible();
@@ -168,15 +170,12 @@ test('pictures to PDF, and PDF to pictures', async ({ page }) => {
 test('a password is added, then removed, without choosing the file again', async ({ page }) => {
   await page.goto('/add-password');
   await choose(page, pdfFile('Contract', linked()));
-  await page.getByLabel('New password').fill('a,b');
-  await page.getByRole('button', { name: 'Add the password' }).click();
-  await expect(page.getByText("can't have a comma")).toBeVisible();
-  await page.getByLabel('New password').fill('My secret 1');
+  await page.getByLabel('New password').fill('My "secret", 1');
   await page.getByRole('button', { name: 'Add the password' }).click();
   const added = await result(page);
   expect(added.name).toBe('Contract (locked).pdf');
   expect(PdfSession.open(added.bytes)).toEqual({ status: 'password', wrong: false });
-  expect(open(added.bytes, 'My secret 1').info().pages).toHaveLength(2);
+  expect(open(added.bytes, 'My "secret", 1').info().pages).toHaveLength(2);
 
   await page.getByRole('button', { name: 'Remove a password' }).click();
   await expect(page).toHaveURL(/remove-password$/);
@@ -192,6 +191,140 @@ test('a PDF without a password has nothing to remove, and other files are refuse
   await page.goto('/compress');
   await choose(page, pdfFile('Fake', new TextEncoder().encode('just text')));
   await expect(page.getByText('is not a PDF, or it is damaged')).toBeVisible();
+});
+
+const other = (name: string) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.from('x') });
+
+test('files that a tool can\'t use are all named', async ({ page }) => {
+  await page.goto('/merge');
+  await choose(page, pdfFile('One', linked()), other('notes.docx'), other('photo.heic'));
+  await expect(page.getByText("notes.docx and photo.heic can't be used here")).toBeVisible();
+  await expect(page.getByRole('listitem')).toHaveCount(1);
+  // The same goes for files that are added to the list.
+  await choose(page, pdfFile('Two', linked()), other('table.xlsx'));
+  await expect(page.getByText("table.xlsx can't be used here")).toBeVisible();
+  await expect(page.getByRole('listitem')).toHaveCount(2);
+});
+
+test('work on the pages is still there after a look at the result, and is not lost without a question', async ({ page }) => {
+  await page.goto('/arrange');
+  await choose(page, pdfFile('Report', linked()));
+  const question = page.getByRole('dialog');
+  // Nothing has been done yet, so there is nothing to ask.
+  await page.getByRole('button', { name: 'Choose another' }).click();
+  await expect(question).toHaveCount(0);
+
+  await choose(page, pdfFile('Report', linked()));
+  await page.getByRole('button', { name: 'Remove page 1' }).click();
+  await page.getByRole('button', { name: 'Choose another' }).click();
+  await expect(question).toContainText('will be lost');
+  await page.getByRole('button', { name: 'Stay' }).click();
+  await page.getByRole('button', { name: 'Make the new PDF' }).click();
+  await expect(page.getByRole('link', { name: 'Download' })).toBeVisible();
+  await page.getByRole('button', { name: 'Go back' }).click();
+  await expect(page.getByRole('button', { name: 'Put back page 1' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Make the new PDF' }).click();
+  await page.getByRole('button', { name: 'Start again' }).click();
+  await expect(question).toBeVisible();
+  await page.getByRole('button', { name: 'Stay' }).click();
+  await page.getByRole('link', { name: 'All tools' }).click();
+  await expect(question).toBeVisible();
+  await page.getByRole('button', { name: 'Stay' }).click();
+  await expect(page).toHaveURL(/arrange$/);
+  // Once it is downloaded, nobody has to be asked.
+  const started = page.waitForEvent('download');
+  await page.getByRole('link', { name: 'Download' }).click();
+  await started;
+  await page.getByRole('link', { name: 'All tools' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Change the words in a PDF');
+});
+
+test('files chosen for merging are not lost without a question', async ({ page }) => {
+  await page.goto('/merge');
+  await choose(page, pdfFile('One', linked()), pdfFile('Two', twoLayer()));
+  await expect(page.getByRole('listitem')).toHaveCount(2);
+  await page.getByRole('link', { name: 'All tools' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Stay' }).click();
+  await page.getByRole('button', { name: 'Merge 2 files' }).click();
+  await page.getByRole('button', { name: 'Go back' }).click();
+  await expect(page.getByRole('listitem')).toHaveCount(2);
+  await page.getByRole('link', { name: 'All tools' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Go on without it' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Change the words in a PDF');
+});
+
+test('a finished file that goes on to another tool or the editor is not lost there without a question', async ({ page }) => {
+  const question = page.getByRole('dialog');
+  await page.goto('/merge');
+  await choose(page, pdfFile('One', linked()), pdfFile('Two', twoLayer()));
+  await page.getByRole('button', { name: 'Merge 2 files' }).click();
+  await page.getByRole('button', { name: 'Split' }).click();
+  await expect(page.getByRole('listitem')).toHaveCount(4);
+  await page.getByRole('button', { name: 'Choose another' }).click();
+  await expect(question).toBeVisible();
+  await page.getByRole('button', { name: 'Stay' }).click();
+
+  await page.getByRole('button', { name: 'Page 1', exact: true }).click();
+  await page.getByRole('button', { name: 'Save 1 page as a PDF' }).click();
+  await page.getByRole('button', { name: 'Edit the text' }).click();
+  await page.getByRole('button', { name: 'Edit: First page' }).waitFor();
+  await page.goBack();
+  await expect(question).toContainText('not downloaded yet');
+  await page.getByRole('button', { name: 'Stay' }).click();
+  await download(page);
+  await page.goBack();
+  await expect(page).toHaveURL(/split$/);
+  await expect(question).toHaveCount(0);
+});
+
+test('work on a PDF that was put away does not turn up later', async ({ page }) => {
+  await page.goto('/split');
+  await choose(page, pdfFile('Long', combine(Array.from({ length: 60 }, () => ({ kind: 'pdf' as const, bytes: linked() })))));
+  await page.getByRole('button', { name: 'Save every page on its own' }).click();
+  await expect(page.getByRole('status').filter({ hasText: /Page \d+ of 120/ })).toBeVisible();
+  // Clicked from inside the page, before a fast computer is done.
+  await page.getByRole('button', { name: 'Choose another' }).evaluate((button: HTMLElement) => button.click());
+  await page.waitForTimeout(1000);
+  await expect(page.getByText('was closed')).toHaveCount(0);
+  await choose(page, pdfFile('Short', linked()));
+  await expect(page.getByRole('listitem')).toHaveCount(2);
+  await expect(page.getByRole('button', { name: 'Save every page on its own' })).toBeEnabled();
+  await expect(page.getByRole('link', { name: 'Download' })).toHaveCount(0);
+});
+
+test('says when attached files are left out', async ({ page }) => {
+  await page.goto('/arrange');
+  await choose(page, pdfFile('Invoice', everything()));
+  const note = page.getByText('attached');
+  await expect(page.getByRole('listitem')).toHaveCount(3);
+  await page.getByRole('button', { name: 'Turn page 1' }).click();
+  await expect(note).toHaveCount(0);
+  await page.getByRole('button', { name: 'Remove page 2' }).click();
+  await expect(note).toBeVisible();
+  await page.goto('/split');
+  await choose(page, pdfFile('Invoice', everything()));
+  await expect(note).toBeVisible();
+  await page.goto('/merge');
+  await choose(page, pdfFile('Invoice', everything()));
+  await expect(note).toBeVisible();
+});
+
+test('works on a plain http address, where browsers offer less', async ({ page }) => {
+  await page.addInitScript(() => Reflect.deleteProperty(Crypto.prototype, 'randomUUID'));
+  await page.goto('/merge');
+  await choose(page, pdfFile('One', linked()), pdfFile('Two', twoLayer()));
+  await expect(page.getByRole('listitem')).toHaveCount(2);
+  await page.goto('/');
+  await choose(page, pdfFile('Offer', linked()));
+  await page.getByRole('button', { name: 'Edit: First page' }).waitFor();
+  await page.getByRole('button', { name: 'Highlight' }).click();
+  const paper = (await page.locator('[data-paper="0"]').boundingBox())!;
+  await page.mouse.move(paper.x + 100, paper.y + 300);
+  await page.mouse.down();
+  await page.mouse.move(paper.x + 200, paper.y + 330, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled();
 });
 
 test('a finished file can go straight to the editor', async ({ page }) => {

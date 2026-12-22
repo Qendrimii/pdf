@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Button } from '../components/common/Button';
-import { Bar } from './Frame';
+import { Bar, Note } from './Frame';
 import { TOOLS } from './list';
+import { attached } from './notes';
 import { PagePicture } from './PagePicture';
 import { pagesIn, rangesOf } from './pageRanges';
 import { resultOf } from './result';
@@ -34,6 +35,7 @@ function Split({ file: { name, password, pdf }, busy, progress, make }: Work) {
 
   return (
     <>
+      {pdf.info.attached && <Note>{attached()}</Note>}
       <p className="mb-6 text-brand-100">Click the pages you want to take out.</p>
       <ul className={GRID}>
         {pdf.info.pages.map((_, page) => {

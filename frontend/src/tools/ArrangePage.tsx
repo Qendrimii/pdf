@@ -1,9 +1,10 @@
 import { RotateCw, Trash2, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '../components/common/Button';
-import { Bar } from './Frame';
+import { Bar, Note } from './Frame';
 import { TOOLS } from './list';
 import { PagePicture } from './PagePicture';
+import { attached } from './notes';
 import { resultOf } from './result';
 import { SinglePdf, type Work } from './SinglePdf';
 import { SortableGrid } from './SortableGrid';
@@ -19,19 +20,25 @@ interface Card {
 
 const small = 'rounded-md p-2 text-white hover:bg-white/15';
 
-function Arrange({ file: { name, password, pdf }, busy, make }: Work) {
+function Arrange({ file: { name, password, pdf }, busy, make, touch }: Work) {
   const [cards, setCards] = useState<Card[]>(() => pdf.info.pages.map((_, page) => ({ id: `page ${page + 1}`, page, turn: 0, removed: false })));
   const kept = cards.filter((card) => !card.removed);
-  const change = (id: string, to: Partial<Card>) => setCards((all) => all.map((card) => (card.id === id ? { ...card, ...to } : card)));
+  const update = (to: Card[]) => {
+    setCards(to);
+    touch();
+  };
+  const change = (id: string, to: Partial<Card>) => update(cards.map((card) => (card.id === id ? { ...card, ...to } : card)));
   const save = () =>
     make(async () => resultOf(`${name} (arranged).pdf`, await pdf.arrange(kept.map(({ page, turn }) => ({ page, turn }))), { password }));
 
   return (
     <>
+      {pdf.info.attached && kept.length < cards.length && <Note>{attached()}</Note>}
       <p className="mb-6 text-brand-100">Drag a page to move it.</p>
       <SortableGrid
         items={cards}
-        onOrder={setCards}
+        locked={busy}
+        onOrder={update}
         nameOf={(card) => card.id}
         picture={(card) => (
           <span className={card.removed ? 'block opacity-30' : 'block'}>
@@ -59,7 +66,7 @@ function Arrange({ file: { name, password, pdf }, busy, make }: Work) {
         )}
       />
       <Bar>
-        <Button variant="ghost" onClick={() => setCards((all) => all.map((card) => ({ ...card, turn: card.turn + 90 })))} leftIcon={<RotateCw className="h-4 w-4" />}>
+        <Button variant="ghost" disabled={busy} onClick={() => update(cards.map((card) => ({ ...card, turn: card.turn + 90 })))} leftIcon={<RotateCw className="h-4 w-4" />}>
           Turn all
         </Button>
         <Button size="lg" onClick={save} isLoading={busy} disabled={!kept.length}>
