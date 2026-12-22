@@ -35,7 +35,7 @@ export type StandardFont = 'Helvetica' | 'Times-Roman' | 'Courier';
 
 /** Added text: the distance between lines, and from the top of the box to the first baseline, in font sizes. */
 export const LINE_HEIGHT = 1.2;
-export const BASELINE: Record<StandardFont, number> = { Helvetica: 0.93, 'Times-Roman': 0.9, Courier: 0.83 };
+export const BASELINE: Record<StandardFont, number> = { Helvetica: 0.947, 'Times-Roman': 0.938, Courier: 0.866 };
 
 export type AddedItem = {
   id: string;

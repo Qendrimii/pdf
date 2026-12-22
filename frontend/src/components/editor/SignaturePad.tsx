@@ -2,6 +2,26 @@ import React, { useRef, useEffect, useState } from 'react';
 import { X, Trash2, Check } from 'lucide-react';
 import { Button } from '../common/Button';
 
+/** Drawn larger than it is shown, so the signature stays sharp in print. */
+const WIDTH = 1200;
+const HEIGHT = 600;
+
+/** The drawing without the empty space around it. */
+function trimmed(canvas: HTMLCanvasElement): string {
+  const { data } = canvas.getContext('2d')!.getImageData(0, 0, WIDTH, HEIGHT);
+  let [x0, y0, x1, y1] = [WIDTH, HEIGHT, 0, 0];
+  for (let i = 0; i < WIDTH * HEIGHT; i++) {
+    if (!data[4 * i + 3]) continue;
+    const [x, y] = [i % WIDTH, Math.floor(i / WIDTH)];
+    [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x + 1), Math.max(y1, y + 1)];
+  }
+  const result = document.createElement('canvas');
+  result.width = x1 - x0;
+  result.height = y1 - y0;
+  result.getContext('2d')!.drawImage(canvas, -x0, -y0);
+  return result.toDataURL('image/png');
+}
+
 interface SignaturePadProps {
   isOpen: boolean;
   onClose: () => void;
@@ -21,11 +41,10 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({ isOpen, onClose, onS
         // Clear with transparent background
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         ctx.strokeStyle = '#000';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 6;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
       }
-      setHasDrawn(false);
     }
   }, [isOpen]);
 
@@ -34,15 +53,10 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({ isOpen, onClose, onS
     if (!canvas) return { x: 0, y: 0 };
 
     const rect = canvas.getBoundingClientRect();
-    if ('touches' in e) {
-      return {
-        x: e.touches[0].clientX - rect.left,
-        y: e.touches[0].clientY - rect.top,
-      };
-    }
+    const { clientX, clientY } = 'touches' in e ? e.touches[0] : e;
     return {
-      x: e.clientX - rect.left,
-      y: e.clientY - rect.top,
+      x: ((clientX - rect.left) * WIDTH) / rect.width,
+      y: ((clientY - rect.top) * HEIGHT) / rect.height,
     };
   };
 
@@ -88,9 +102,7 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({ isOpen, onClose, onS
     const canvas = canvasRef.current;
     if (!canvas || !hasDrawn) return;
 
-    // Save as PNG with transparency
-    const dataUrl = canvas.toDataURL('image/png');
-    onSave(dataUrl);
+    onSave(trimmed(canvas));
     onClose();
   };
 
@@ -113,8 +125,8 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({ isOpen, onClose, onS
           <div className="border-2 border-dashed border-gray-300 rounded-lg overflow-hidden bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAiIGhlaWdodD0iMjAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGRlZnM+PHBhdHRlcm4gaWQ9ImdyaWQiIHdpZHRoPSIyMCIgaGVpZ2h0PSIyMCIgcGF0dGVyblVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHBhdGggZD0iTSAwIDAgTCAyMCAwIiBmaWxsPSJub25lIiBzdHJva2U9IiNlNWU3ZWIiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIGQ9Ik0gMCAwIEwgMCAyMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZTVlN2ViIiBzdHJva2Utd2lkdGg9IjEiLz48L3BhdHRlcm4+PC9kZWZzPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9InVybCgjZ3JpZCkiLz48L3N2Zz4=')]">
             <canvas
               ref={canvasRef}
-              width={400}
-              height={200}
+              width={WIDTH}
+              height={HEIGHT}
               className="w-full cursor-crosshair touch-none"
               style={{ backgroundColor: 'transparent' }}
               onMouseDown={startDrawing}

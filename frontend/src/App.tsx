@@ -1,23 +1,26 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { createBrowserRouter, Outlet, RouterProvider } from 'react-router-dom';
 import { MainLayout } from './components/layout/MainLayout';
-import { HomePage } from './pages/HomePage';
+import { EditorPage } from './editor/EditorPage';
+import { LibraryPage } from './library/LibraryPage';
 import { MergePage } from './pages/MergePage';
 import { SplitPage } from './pages/SplitPage';
-import { ConvertPage } from './pages/ConvertPage';
 
-function App() {
-  return (
-    <BrowserRouter>
+const router = createBrowserRouter([
+  {
+    element: (
       <MainLayout>
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/merge" element={<MergePage />} />
-          <Route path="/split" element={<SplitPage />} />
-          <Route path="/convert" element={<ConvertPage />} />
-        </Routes>
+        <Outlet />
       </MainLayout>
-    </BrowserRouter>
-  );
-}
+    ),
+    children: [
+      { path: '/', element: <LibraryPage /> },
+      { path: '/documents/:id', element: <EditorPage /> },
+      { path: '/merge', element: <MergePage /> },
+      { path: '/split', element: <SplitPage /> },
+    ],
+  },
+]);
 
-export default App;
+export default function App() {
+  return <RouterProvider router={router} />;
+}
