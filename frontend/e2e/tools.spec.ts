@@ -232,7 +232,8 @@ test('work on the pages is still there after a look at the result, and is not lo
   await page.getByRole('link', { name: 'All tools' }).click();
   await expect(question).toBeVisible();
   await page.getByRole('button', { name: 'Stay' }).click();
-  await expect(page).toHaveURL(/arrange$/);
+  // Some hosts add a slash to the address.
+  await expect(page).toHaveURL(/arrange\/?$/);
   // Once it is downloaded, nobody has to be asked.
   const started = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Download' }).click();
