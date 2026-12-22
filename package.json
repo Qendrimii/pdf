@@ -2,15 +2,16 @@
   "name": "kendrix-pdf",
   "version": "1.0.0",
   "private": true,
-  "description": "Professional PDF Editor and Converter",
+  "description": "A personal PDF editor that runs on this PC",
   "scripts": {
-    "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
-    "dev:frontend": "cd frontend && npm run dev",
-    "dev:backend": "cd backend && npm run dev",
-    "build": "npm run build:backend && npm run build:frontend",
-    "build:frontend": "cd frontend && npm run build",
-    "build:backend": "cd backend && npm run build",
-    "install:all": "npm install && cd frontend && npm install && cd ../backend && npm install"
+    "setup": "npm install && npm --prefix frontend install && composer --working-dir=backend install",
+    "dev": "concurrently --kill-others --names api,web \"npm run dev:api\" \"npm run dev:web\"",
+    "dev:api": "node scripts/api.mjs",
+    "dev:web": "npm --prefix frontend run dev",
+    "test": "concurrently --group --names api,web \"npm run test:api\" \"npm run test:web\"",
+    "test:api": "node scripts/php.mjs vendor/bin/phpunit --no-progress",
+    "test:web": "npm --prefix frontend test",
+    "test:e2e": "npm --prefix frontend run e2e"
   },
   "devDependencies": {
     "concurrently": "^8.2.2"

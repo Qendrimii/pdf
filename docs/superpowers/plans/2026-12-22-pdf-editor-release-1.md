@@ -93,11 +93,13 @@ backend-old/, frontend-old/     superseded code
 | Call | Body | Answer |
 |---|---|---|
 | `GET /documents` | | `[{id, name, createdAt, updatedAt, latest: Version}]`, newest first |
-| `POST /documents` | multipart `file`, `name`, `pageCount?` | 201, one document |
+| `POST /uploads` | | 201, `{id}` |
+| `POST /uploads/{id}?offset=N` | up to 2 MB of raw bytes | 204; 409 if `offset` isn't the size so far |
+| `POST /documents` | `uploadId`, `name`, `pageCount?` | 201, one document |
 | `PATCH /documents/{id}` | `name` | the document |
 | `DELETE /documents/{id}` | | 204, removes every version file |
 | `GET /documents/{id}/versions` | | `[Version]`, newest first |
-| `POST /documents/{id}/versions` | multipart `file`, `pageCount?` | 201, `Version` |
+| `POST /documents/{id}/versions` | `uploadId`, `pageCount?` | 201, `Version` |
 | `GET /documents/{id}/versions/{number}/file` | | the bytes, `application/pdf` |
 
 `Version = {number, pageCount: int|null, size, sha256, createdAt}`. `pageCount` comes from the browser and is null while a password is unknown.
