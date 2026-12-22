@@ -36,3 +36,10 @@ coverage/
 
 # TypeScript cache
 *.tsbuildinfo
+
+# The old backend survives only as compiled output
+!backend-old/dist/
+
+# Working notes and local tool settings
+.superpowers/
+.claude/
