@@ -79,7 +79,7 @@ export class PdfSession {
   read(page: number): { lines: TextLine[]; picture: boolean } {
     const { lines, drawing } = readPage(this.doc, page);
     const picture = lines.length === 0 && drawing.glyphs.length === 0 && showsImage(this.doc.loadPage(page));
-    return { lines: lines.map(({ chars: _, ...line }) => line), picture };
+    return { lines: lines.map(({ chars, ...line }) => line), picture };
   }
 
   preview(request: EditRequest): EditPreview {
@@ -92,25 +92,41 @@ export class PdfSession {
     if (impossible.length) return { status: 'failed', reason: `No available font has ${impossible.join(' ')}` };
     const before = this.render(request.page, 2);
 
-    const exact = editText(this.doc, request);
-    if (exact.ok && changedPixels(before, this.render(request.page, 2), [exact.area]) === 0) {
+    const exact = this.attempt(() => {
+      const result = editText(this.doc, request);
+      return result.ok && changedPixels(before, this.render(request.page, 2), [result.area]) === 0;
+    });
+    if (exact) {
       this.keep(request.page);
       return { status: 'done', method: 'exact', font: replacementFont };
     }
     this.reopen();
 
-    const redrawn = redrawText(this.doc, request);
-    if (!redrawn.ok) {
+    const redrawn = this.attempt(() => {
+      const result = redrawText(this.doc, request);
+      return result.ok ? { ...result, after: this.render(request.page, 2) } : result;
+    });
+    if (!redrawn?.ok) {
       this.reopen();
-      return { status: 'failed', reason: redrawn.reason };
+      return { status: 'failed', reason: redrawn?.reason ?? "This line can't be changed." };
     }
-    const after = this.render(request.page, 2);
-    if (!acceptOtherChanges && changedPixels(before, after, [redrawn.area]) > 0) {
+    const { after, area, font } = redrawn;
+    if (!acceptOtherChanges && changedPixels(before, after, [area]) > 0) {
       this.reopen();
       return { status: 'confirm', before, after };
     }
     this.keep(request.page);
-    return { status: 'done', method: 'redrawn', font: redrawn.font };
+    return { status: 'done', method: 'redrawn', font };
+  }
+
+  /** PDFs come in endless variations: an unexpected error counts as not being able to make the change. */
+  private attempt<T>(change: () => T): T | undefined {
+    try {
+      return change();
+    } catch (error) {
+      console.error(error);
+      return undefined;
+    }
   }
 
   /** Where the words an edit replaced still appear. */

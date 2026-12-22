@@ -210,6 +210,17 @@ function simple(): Doc {
   return doc;
 }
 
+/** Has a signature field, signed or still empty. */
+export function signature(signed: boolean): Uint8Array {
+  const doc = simple();
+  const value = signed ? { V: { Type: 'Sig', Filter: 'Adobe.PPKLite', ByteRange: [0, 1, 2, 3] } } : {};
+  const field = doc.addObject({ FT: 'Sig', T: doc.newString('Signature1'), ...value });
+  const group = doc.addObject({ T: doc.newString('Group'), Kids: [field] });
+  field.put('Parent', group);
+  doc.getTrailer().get('Root').put('AcroForm', { Fields: [group] });
+  return finish(doc);
+}
+
 export const locked = (password: string) =>
   finish(simple(), `encrypt=aes-256,user-password=${password},owner-password=${password}`);
 

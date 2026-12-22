@@ -43,6 +43,10 @@ describe('opening', () => {
     expect(session.info().canEdit).toBe(false);
     expect(edit(session, 'Protected text', 'x').status).toBe('failed');
   });
+  test('a certificate signature is noticed, an empty signature field is not', () => {
+    expect(open(pdfs.signature(true)).info().signed).toBe(true);
+    expect(open(pdfs.signature(false)).info().signed).toBe(false);
+  });
   test('a scanned page says it is a picture; a page with text does not', () => {
     expect(open(pdfs.scan()).read(0)).toEqual({ lines: [], picture: true });
     expect(open(pdfs.twoLayer()).read(0).picture).toBe(false);

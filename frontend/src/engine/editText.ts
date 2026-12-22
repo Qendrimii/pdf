@@ -191,7 +191,10 @@ function makePlan(doc: PDFDocument, page: ReadPage, line: LineWithGlyphs, { text
   while (first < chars.length && first < wanted.length && chars[first].text === wanted[first]) first++;
   let last = chars.length;
   let wantedEnd = wanted.length;
-  while (last > first && wantedEnd > first && chars[last - 1].text === wanted[wantedEnd - 1]) last--, wantedEnd--;
+  while (last > first && wantedEnd > first && chars[last - 1].text === wanted[wantedEnd - 1]) {
+    last--;
+    wantedEnd--;
+  }
   wanted = wanted.slice(first, wantedEnd);
 
   const glyphIn = (list: LineChar[]) => list.find((c) => c.glyph)?.glyph ?? null;

@@ -324,6 +324,11 @@ test.describe('unusual documents', () => {
     expect(texts((await download(page)).pdf)).toEqual(['On a scan']);
   });
 
+  test('a signed PDF warns that changing it breaks the signature', async ({ page }) => {
+    await addPdf(page, uniqueName('Signed'), pdfs.signature(true));
+    await expect(page.getByText('makes that signature invalid')).toBeVisible();
+  });
+
   test('a document that is gone says so', async ({ page }) => {
     await page.goto('/documents/01aaaaaaaaaaaaaaaaaaaaaaaa');
     await expect(page.getByRole('alert')).toContainText('not in the library');
