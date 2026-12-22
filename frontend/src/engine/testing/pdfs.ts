@@ -150,6 +150,18 @@ export function pieces(): Uint8Array {
   return finish(doc);
 }
 
+/** Two texts far apart on one row: first in one instruction, then in two that follow each other. */
+export function sameRow(): Uint8Array {
+  const doc = new mupdf.PDFDocument();
+  addPage(
+    doc,
+    { Font: standardFonts(doc) },
+    'BT /F1 12 Tf 60 700 Td [(Left one) -20000 (Right one)] TJ ET\n' +
+      'BT /F1 12 Tf 60 660 Td (Left two) Tj [-20000 (Right two)] TJ ET',
+  );
+  return finish(doc);
+}
+
 /** Text inside a layer that is switched off, so it is in the file but never drawn. */
 export function hiddenLayer(): Uint8Array {
   const doc = new mupdf.PDFDocument();

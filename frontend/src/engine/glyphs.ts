@@ -18,6 +18,8 @@ export interface Container {
   parent: Container | null;
   /** The instruction in `parent` that draws this one. */
   via: Operation | null;
+  /** The marked-content instructions around `via`. */
+  marks: Operation[];
 }
 
 /** One instruction that shows text, with the text settings in force at that point. */
@@ -80,10 +82,16 @@ export function pageContainer(doc: PDFDocument, page: number): Container {
   const streams: PDFObject[] = [];
   if (contents.isArray()) contents.forEach((s) => void (s.isStream() && streams.push(s)));
   else if (contents.isStream()) streams.push(contents);
-  return container(streams, object.getInheritable('Resources'), null, null);
+  return container(streams, object.getInheritable('Resources'), null, null, []);
 }
 
-function container(streams: PDFObject[], resources: PDFObject, parent: Container | null, via: Operation | null): Container {
+function container(
+  streams: PDFObject[],
+  resources: PDFObject,
+  parent: Container | null,
+  via: Operation | null,
+  marks: Operation[],
+): Container {
   const parts = streams.map((s) => s.readStream().asUint8Array().slice());
   const starts: number[] = [];
   let length = 0;
@@ -93,7 +101,7 @@ function container(streams: PDFObject[], resources: PDFObject, parent: Container
   }
   const bytes = new Uint8Array(length).fill(10);
   parts.forEach((part, i) => bytes.set(part, starts[i]));
-  return { streams, starts, bytes, resources, parent, via };
+  return { streams, starts, bytes, resources, parent, via, marks };
 }
 
 /** Walks the instructions of a page and everything nested in it, in drawing order. */
@@ -137,12 +145,13 @@ export function walkInstructions(root: Container, onShow: (show: Show, codes: nu
           marks.pop();
           break;
         case '"':
-          state.wordSpace = number(op.args[0]);
-          state.charSpace = number(op.args[1]);
-        // falls through
         case 'Tj':
         case "'":
         case 'TJ': {
+          if (op.op === '"') {
+            state.wordSpace = number(op.args[0]);
+            state.charSpace = number(op.args[1]);
+          }
           if (!state.font || state.font.isNull()) break;
           const { font, fontName, size, charSpace, wordSpace } = state;
           const twoByte = isTwoByte(font);
@@ -154,7 +163,7 @@ export function walkInstructions(root: Container, onShow: (show: Show, codes: nu
           const drawing = box.resources.get('XObject', name(op.args[0]));
           if (depth >= MAX_NESTING || !drawing.isStream() || drawing.get('Subtype').asName() !== 'Form') break;
           const own = drawing.get('Resources');
-          const nested = container([drawing], own.isNull() ? box.resources : own, box, op);
+          const nested = container([drawing], own.isNull() ? box.resources : own, box, op, [...marks]);
           onForm?.(nested);
           walk(nested, state, depth + 1);
         }
