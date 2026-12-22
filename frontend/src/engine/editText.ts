@@ -73,13 +73,13 @@ function lineOf(page: ReadPage, request: EditRequest): LineWithGlyphs {
   return line;
 }
 
-const letters = (text: string) => [...text.normalize('NFC').replace(/\s/g, ' ')];
+export const letters = (text: string) => [...text.normalize('NFC').replace(/\s/g, ' ')];
 const unique = (list: string[]) => [...new Set(list)];
 const TYPED_GAP = 250; // Width of a space in a font that has none, in thousandths of its size.
 
 const standardFonts = new Map<string, FontInfo>();
 /** What a standard font can do, without adding it to any document. */
-function standardFont(name: string): FontInfo {
+export function standardFont(name: string): FontInfo {
   let info = standardFonts.get(name);
   if (!info) {
     const lab = new mupdf.PDFDocument();
@@ -90,7 +90,7 @@ function standardFont(name: string): FontInfo {
 
 // ---- Positions along the line. 0 is where the line's first letter starts. ----
 
-function directionOf(line: LineWithGlyphs): Point {
+export function directionOf(line: LineWithGlyphs): Point {
   const angle = (line.angle * Math.PI) / 180;
   return [Math.cos(angle), Math.sin(angle)];
 }
@@ -100,7 +100,7 @@ function along(line: LineWithGlyphs, [x, y]: Point): number {
   return (x - line.origin[0]) * dx + (y - line.origin[1]) * dy;
 }
 
-const lineEnd = (line: LineWithGlyphs) => {
+export const lineEnd = (line: LineWithGlyphs) => {
   const { quad } = line.chars.at(-1)!;
   return along(line, [quad[2], quad[3]]);
 };

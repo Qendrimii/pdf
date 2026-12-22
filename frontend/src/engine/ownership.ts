@@ -81,7 +81,7 @@ function copyStream(doc: PDFDocument, stream: PDFObject, bytes: Uint8Array): PDF
   return doc.addStream(bytes, dictionary);
 }
 
-function unusedName(names: PDFObject): string {
+export function unusedName(names: PDFObject): string {
   for (let i = 1; ; i++) if (names.get(`Kx${i}`).isNull()) return `Kx${i}`;
 }
 

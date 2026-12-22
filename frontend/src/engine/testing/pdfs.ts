@@ -90,10 +90,17 @@ export function sharedForm(): Uint8Array {
 export function splitContents(): Uint8Array {
   const doc = new mupdf.PDFDocument();
   addPage(doc, { Font: standardFonts(doc) }, [
-    'q 0.5 0 0 0.5 0 0 cm\nBT /F1 24 Tf 100 1400 Td',
+    '0.5 0 0 0.5 0 0 cm q\nBT /F1 24 Tf 100 1400 Td',
     '(First stream) Tj 0 -60 Td (Second stream)',
     'Tj ET',
   ]);
+  return finish(doc);
+}
+
+/** Closes a coordinate system it never opened, then changes the outer one. */
+export function strayQ(): Uint8Array {
+  const doc = new mupdf.PDFDocument();
+  addPage(doc, { Font: standardFonts(doc) }, 'Q 0.5 0 0 0.5 0 0 cm\n' + show(120, 1400, 'Half size', 'F1', 24));
   return finish(doc);
 }
 
@@ -170,6 +177,20 @@ export function hiddenLayer(): Uint8Array {
     doc,
     { Font: standardFonts(doc), Properties: { L0: layer } },
     `/OC /L0 BDC\n${show(60, 700, 'Hidden')}EMC\n${show(60, 660, 'Visible text')}`,
+  );
+  doc.getTrailer().get('Root').put('OCProperties', { OCGs: [layer], D: { OFF: [layer], Order: [layer] } });
+  return finish(doc);
+}
+
+/** Like `hiddenLayer`, with outlined bold text nearby that gets thicker when MuPDF rewrites the page. */
+export function redrawChangesMore(): Uint8Array {
+  const doc = new mupdf.PDFDocument();
+  const layer = doc.addObject({ Type: 'OCG', Name: doc.newString('Draft') });
+  addPage(
+    doc,
+    { Font: standardFonts(doc), Properties: { L0: layer } },
+    `/OC /L0 BDC\n${show(60, 700, 'Hidden')}EMC\n${show(60, 660, 'Visible text')}` +
+      'q 1 0 0 rg 1 0 0 RG 0.35 w BT 2 Tr /F2 10 Tf 60 575 Td (IMPORTANT NOTICE) Tj ET Q\n',
   );
   doc.getTrailer().get('Root').put('OCProperties', { OCGs: [layer], D: { OFF: [layer], Order: [layer] } });
   return finish(doc);

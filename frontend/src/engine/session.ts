@@ -1,0 +1,194 @@
+// One open PDF. After every edit it keeps a snapshot of the whole document and carries on from
+// that snapshot, so what is shown, undone and exported is always the same thing.
+import * as mupdf from 'mupdf';
+import type { PDFDocument, PDFObject } from 'mupdf';
+import { changedPixels, takePicture, type Picture } from './compare';
+import { editText, previewEdit, type EditPreview } from './editText';
+import { changedWords, findElsewhere, type Place } from './elsewhere';
+import { readPage } from './lines';
+import { redrawText } from './redrawText';
+import type { AddedItem, EditRequest, TextLine } from './types';
+
+export type OpenResult =
+  | { status: 'open'; session: PdfSession }
+  | { status: 'password'; wrong: boolean }
+  | { status: 'invalid' };
+
+export interface PdfInfo {
+  pages: { width: number; height: number }[];
+  /** False when the document's own permissions forbid changes. */
+  canEdit: boolean;
+  /** Has a certificate signature, which any change makes invalid. */
+  signed: boolean;
+}
+
+export type EditResult =
+  | { status: 'done'; method: 'exact' | 'redrawn'; font: string | null }
+  /** Other parts of the page would change too. Nothing has been changed yet. */
+  | { status: 'confirm'; before: Picture; after: Picture }
+  | { status: 'failed'; reason: string };
+
+interface Snapshot {
+  bytes: Uint8Array;
+  /** The page whose edit led to this snapshot. */
+  page: number;
+}
+
+export class PdfSession {
+  maxSnapshotBytes = 400 * 1024 * 1024;
+  private doc: PDFDocument;
+  private snapshots: Snapshot[];
+  private current = 0;
+  private password: string | undefined;
+
+  private constructor(doc: PDFDocument, bytes: Uint8Array, password: string | undefined) {
+    this.doc = doc;
+    this.snapshots = [{ bytes, page: 0 }];
+    this.password = password;
+  }
+
+  static open(bytes: Uint8Array, password?: string): OpenResult {
+    let doc: PDFDocument | null = null;
+    try {
+      doc = mupdf.Document.openDocument(bytes, 'application/pdf').asPDF();
+      if (doc?.needsPassword()) {
+        if (password === undefined) return { status: 'password', wrong: false };
+        if (!doc.authenticatePassword(password)) return { status: 'password', wrong: true };
+      }
+      if (!doc || doc.countPages() === 0) return { status: 'invalid' };
+      doc.loadPage(0);
+    } catch {
+      return { status: 'invalid' };
+    }
+    return { status: 'open', session: new PdfSession(doc, bytes, password) };
+  }
+
+  info(): PdfInfo {
+    const pages = Array.from({ length: this.doc.countPages() }, (_, i) => {
+      const [x0, y0, x1, y1] = this.doc.loadPage(i).getBounds();
+      return { width: x1 - x0, height: y1 - y0 };
+    });
+    return { pages, canEdit: this.doc.hasPermission('edit'), signed: isSigned(this.doc) };
+  }
+
+  render(page: number, scale: number): Picture {
+    return takePicture(this.doc.loadPage(page), scale);
+  }
+
+  read(page: number): { lines: TextLine[]; picture: boolean } {
+    const { lines, drawing } = readPage(this.doc, page);
+    const picture = lines.length === 0 && drawing.glyphs.length === 0 && showsImage(this.doc.loadPage(page));
+    return { lines: lines.map(({ chars: _, ...line }) => line), picture };
+  }
+
+  preview(request: EditRequest): EditPreview {
+    return previewEdit(this.doc, request);
+  }
+
+  edit(request: EditRequest, acceptOtherChanges = false): EditResult {
+    if (!this.doc.hasPermission('edit')) return { status: 'failed', reason: 'This PDF does not allow changes.' };
+    const { impossible, replacementFont } = previewEdit(this.doc, request);
+    if (impossible.length) return { status: 'failed', reason: `No available font has ${impossible.join(' ')}` };
+    const before = this.render(request.page, 2);
+
+    const exact = editText(this.doc, request);
+    if (exact.ok && changedPixels(before, this.render(request.page, 2), [exact.area]) === 0) {
+      this.keep(request.page);
+      return { status: 'done', method: 'exact', font: replacementFont };
+    }
+    this.reopen();
+
+    const redrawn = redrawText(this.doc, request);
+    if (!redrawn.ok) {
+      this.reopen();
+      return { status: 'failed', reason: redrawn.reason };
+    }
+    const after = this.render(request.page, 2);
+    if (!acceptOtherChanges && changedPixels(before, after, [redrawn.area]) > 0) {
+      this.reopen();
+      return { status: 'confirm', before, after };
+    }
+    this.keep(request.page);
+    return { status: 'done', method: 'redrawn', font: redrawn.font };
+  }
+
+  /** Where the words an edit replaced still appear. */
+  elsewhere(page: number, from: string, to: string): Place[] {
+    return findElsewhere(this.doc, changedWords(from, to), { page, text: to });
+  }
+
+  /** How many edits can be undone. */
+  undoSteps(): number {
+    return this.current;
+  }
+
+  /** Both return the page that changed, or null if there was nothing to do. */
+  undo(): number | null {
+    if (this.current === 0) return null;
+    const { page } = this.snapshots[this.current--];
+    this.reopen();
+    return page;
+  }
+
+  redo(): number | null {
+    if (this.current === this.snapshots.length - 1) return null;
+    const { page } = this.snapshots[++this.current];
+    this.reopen();
+    return page;
+  }
+
+  /** The finished file. Written from scratch, so nothing that was replaced is left inside. */
+  export(_items: AddedItem[]): Uint8Array {
+    const doc = this.openCurrent();
+    const bytes = doc.saveToBuffer('garbage=4,compress').asUint8Array().slice();
+    doc.destroy();
+    return bytes;
+  }
+
+  close() {
+    this.doc.destroy();
+    this.snapshots = [];
+  }
+
+  private keep(page: number) {
+    const bytes = this.doc.saveToBuffer('').asUint8Array().slice();
+    this.snapshots = [...this.snapshots.slice(0, this.current + 1), { bytes, page }];
+    let total = this.snapshots.reduce((sum, s) => sum + s.bytes.length, 0);
+    while (total > this.maxSnapshotBytes && this.snapshots.length > 2) total -= this.snapshots.shift()!.bytes.length;
+    this.current = this.snapshots.length - 1;
+    this.reopen();
+  }
+
+  private openCurrent(): PDFDocument {
+    const doc = mupdf.Document.openDocument(this.snapshots[this.current].bytes, 'application/pdf').asPDF()!;
+    if (this.password !== undefined) doc.authenticatePassword(this.password);
+    return doc;
+  }
+
+  private reopen() {
+    this.doc.destroy();
+    this.doc = this.openCurrent();
+  }
+}
+
+function showsImage(page: mupdf.Page): boolean {
+  let found = false;
+  const see = () => void (found = true);
+  const device = new mupdf.Device({ fillImage: see, fillImageMask: see });
+  page.runPageContents(device, mupdf.Matrix.identity);
+  device.close();
+  return found;
+}
+
+function isSigned(doc: PDFDocument): boolean {
+  const check = (fields: PDFObject, depth: number): boolean => {
+    let signed = false;
+    fields.forEach((field) => {
+      const type = field.getInheritable('FT');
+      if (type.isName() && type.asName() === 'Sig' && !field.get('V').isNull()) signed = true;
+      else if (depth < 10 && field.get('Kids').isArray()) signed ||= check(field.get('Kids'), depth + 1);
+    });
+    return signed;
+  };
+  return check(doc.getTrailer().get('Root', 'AcroForm', 'Fields'), 0);
+}
