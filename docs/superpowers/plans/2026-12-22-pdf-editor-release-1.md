@@ -4,7 +4,7 @@
 
 **Goal:** Open a PDF from a local library, click a line of text, change it for real, add text, images, signatures and highlights, and save each result as a new version.
 
-**Architecture:** MuPDF (WASM) runs in a Web Worker and does all viewing, finding, editing and saving. A framework-free `engine/` module edits the page's own drawing instructions. The open document is always "original bytes + list of edits", and undo, redo and export replay that list. Laravel stores documents and versions and never edits a PDF.
+**Architecture:** MuPDF (WASM) runs in a Web Worker and does all viewing, finding, editing and saving. A framework-free `engine/` module edits the page's own drawing instructions. After every edit the worker keeps a snapshot of the whole document; undo, redo and export start from a snapshot. Laravel stores documents and versions and never edits a PDF.
 
 **Tech Stack:** React 19, TypeScript, Vite 7, Tailwind 4, zustand, mupdf 1.28.x, Vitest, Playwright (installed Chrome); Laravel 12, PHP 8.2, SQLite, PHPUnit.
 
@@ -30,7 +30,7 @@
 - The form layer is a nested form (`TPL1`) that **every page lists but only page 1 draws**. Copying it before editing would leave the old text in the file. Copy a stream only if it is *drawn* more than once in the document; otherwise edit in place.
 - Editing a label inside that form in place: 0 pixels changed elsewhere, 0 streams still holding the old label.
 - A letter missing from a cut-down font is drawn with glyph 0. That is the missing-letter test.
-- MuPDF's journal undo restores wrong content if the document was saved in between. **Do not use the journal.** Replay from the original bytes; reopening takes about 23 ms.
+- MuPDF's journal undo restores wrong content if the document was saved in between. **Do not use the journal.** Reopen a snapshot instead; that takes about 25 ms.
 
 ## Review Focus
 
@@ -179,7 +179,7 @@ class PdfSession {
 ```
 
 - [ ] **Step 1:** Failing tests: `compare` reports a change outside the area and ignores one inside; when A declines, B is used; when B changes other parts, `edit` returns `confirm` and the document is untouched until accepted; when both fail the document is untouched; `elsewhere` finds the placeholder on page 2 and in the title and ignores capitals and spacing; undo then redo gives pixel-identical pages, also with an `export` in between; edits on two pages both reach the exported file; the source bytes are never changed; `locked()` asks for a password and rejects a wrong one; `noEditPermission()` gives `canEdit: false`; `scan()` gives `hasText: false`.
-- [ ] **Step 2:** Implement. Undo rebuilds from the original bytes plus the remaining edits; 20 edits on one page must undo in under 1 second.
+- [ ] **Step 2:** Implement. Undo reopens the snapshot before the edit. Snapshots are capped at 400 MB in total, dropping the oldest. Undoing the 20th edit must take under 1 second.
 - [ ] **Step 3:** Tests pass; commit `Check every edit and fall back safely`.
 
 ### Task 6: Prove it in a real browser
