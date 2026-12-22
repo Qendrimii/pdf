@@ -1,6 +1,7 @@
 // Runs one open PDF off the main thread, so the screen never freezes while MuPDF works.
 import { PdfSession } from './session';
 import { READY, type Reply, type Request } from './protocol';
+import { combine } from './tools';
 
 const scope = self as unknown as {
   onmessage: (event: MessageEvent<Request>) => void;
@@ -16,6 +17,8 @@ scope.onmessage = ({ data: { id, method, args } }) => {
       const result = PdfSession.open(...(args as Parameters<typeof PdfSession.open>));
       if (result.status === 'open') session = result.session;
       value = result.status === 'open' ? { status: 'open', info: result.session.info() } : result;
+    } else if (method === 'combine') {
+      value = combine(...(args as Parameters<typeof combine>));
     } else {
       if (!session) throw new Error('No PDF is open.');
       value = (session[method] as (...args: unknown[]) => unknown)(...args);

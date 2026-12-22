@@ -1,6 +1,7 @@
 // Opens a PDF in its own worker and offers the same calls as PdfSession, as promises.
 import { READY, REMOTE, type Remote, type Reply, type Request } from './protocol';
 import type { PdfInfo, PdfSession } from './session';
+import type { Part } from './tools';
 
 export type Pdf = {
   [K in Remote]: (...args: Parameters<PdfSession[K]>) => Promise<ReturnType<PdfSession[K]>>;
@@ -8,7 +9,8 @@ export type Pdf = {
 
 export type Opened = { status: 'open'; pdf: Pdf } | { status: 'password'; wrong: boolean } | { status: 'invalid' };
 
-export async function openPdf(bytes: Uint8Array, password?: string): Promise<Opened> {
+/** Starts the PDF engine in a worker of its own. */
+async function startEngine() {
   const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
   const waiting = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
   let lastId = READY;
@@ -38,6 +40,11 @@ export async function openPdf(bytes: Uint8Array, password?: string): Promise<Ope
 
   // MuPDF loads while the worker starts, and a message sent before it is ready would be lost.
   await new Promise((resolve, reject) => waiting.set(READY, { resolve, reject }));
+  return { call, stop };
+}
+
+export async function openPdf(bytes: Uint8Array, password?: string): Promise<Opened> {
+  const { call, stop } = await startEngine();
   const result = (await call('open', [bytes, password])) as { status: 'open'; info: PdfInfo } | Exclude<Opened, { status: 'open' }>;
   if (result.status !== 'open') {
     stop('This PDF was not opened.');
@@ -45,4 +52,14 @@ export async function openPdf(bytes: Uint8Array, password?: string): Promise<Ope
   }
   const calls = Object.fromEntries(REMOTE.map((method) => [method, (...args: unknown[]) => call(method, args)]));
   return { status: 'open', pdf: { ...calls, info: result.info, close: () => stop('This PDF was closed.') } as Pdf };
+}
+
+/** Joins PDFs and pictures into one new PDF. */
+export async function combine(parts: Part[]): Promise<Uint8Array> {
+  const { call, stop } = await startEngine();
+  try {
+    return (await call('combine', [parts])) as Uint8Array;
+  } finally {
+    stop('The PDFs were joined.');
+  }
 }

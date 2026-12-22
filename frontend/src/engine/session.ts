@@ -10,7 +10,8 @@ import { changedWords, findElsewhere, type Place } from './elsewhere';
 import { removeHiddenCopies } from './hiddenCopies';
 import { forgetPages, readLines, readPage } from './lines';
 import { redrawText } from './redrawText';
-import { arrange, NOT_ALLOWED, pictureOf, shrink, withoutPassword, withPassword, type PagePlan, type PictureFormat } from './tools';
+import { NOT_ALLOWED } from './messages';
+import { arrange, pictureOf, shrink, withoutPassword, withPassword, type PagePlan, type PictureFormat } from './tools';
 import type { AddedItem, EditRequest, Point, StandardFont, TextLine } from './types';
 import { whatIsAt, type NotText } from './whatIsAt';
 

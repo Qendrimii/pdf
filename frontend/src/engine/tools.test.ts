@@ -2,6 +2,7 @@ import * as mupdf from 'mupdf';
 import { describe, expect, test } from 'vitest';
 import { changedPixels, type Picture } from './compare';
 import { PdfSession } from './session';
+import * as pdfs from './testing/pdfs';
 import { hiddenLayer, linked, locked, noEditPermission, offsetCropBox, outsideThePage, photo, rotated, scan, storedText, twoLayer } from './testing/pdfs';
 import { combine, type Part } from './tools';
 
@@ -70,6 +71,27 @@ describe('arranging pages', () => {
     expect(words(swapped, 0)).toBe(words(two, 1));
     expect(words(swapped, 1)).toBe(words(two, 0));
     expect(changedPixels(two.render(0, 1), swapped.render(1, 1), [], 1)).toBe(0);
+  });
+
+  test.each([true, false])('what only other pages draw is left out, even when all pages share one list (on every page: %s)', (onEveryPage) => {
+    const whole = open(pdfs.sharedList(onEveryPage));
+    const third = whole.arrange([{ page: 2, turn: 0 }]);
+    const left = storedText(third);
+    for (const gone of ['Drawn on page 1', 'Drawn on page 2', 'Mask on page 1']) expect(left).not.toContain(gone);
+    for (const kept of ['Drawn on page 3', 'Nested on page 3', 'Pattern on page 3', 'Mask on page 3']) expect(left).toContain(kept);
+    expect(changedPixels(whole.render(2, 1), open(third).render(0, 1), [], 0)).toBe(0);
+    const two = open(whole.arrange([{ page: 2, turn: 0 }, { page: 0, turn: 0 }]));
+    expect(changedPixels(whole.render(2, 1), two.render(0, 1), [], 0)).toBe(0);
+    expect(changedPixels(whole.render(0, 1), two.render(1, 1), [], 0)).toBe(0);
+  });
+
+  test('pages look the same after others were left out', () => {
+    const sources = [pdfs.twoLayer(), pdfs.sharedForm(), pdfs.splitContents(), pdfs.tagged(), pdfs.hiddenLayer(), pdfs.scan(), pdfs.clippedCells(), pdfs.scanWithWords(), pdfs.listedForm(), pdfs.sharedContents(), pdfs.hiddenCopies(true), pdfs.outsideThePage(), pdfs.signature(false)];
+    for (const [i, bytes] of sources.entries()) {
+      const before = open(combine([pdf(bytes), pdf(linked())]));
+      const after = open(before.arrange([{ page: 0, turn: 0 }]));
+      expect(changedPixels(before.render(0, 1), after.render(0, 1), [], 0), `document ${i}`).toBe(0);
+    }
   });
 
   test('nothing of a page that was left out stays in the file', () => {

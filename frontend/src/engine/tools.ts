@@ -1,6 +1,8 @@
 // What the tools do to whole PDFs. Each one takes an open copy, or makes a new PDF, and changes only that.
 import * as mupdf from 'mupdf';
 import type { PDFDocument, PDFObject } from 'mupdf';
+import { NOT_ALLOWED } from './messages';
+import { giveOwnLists } from './ownLists';
 import { shrinkPictures } from './shrinkPictures';
 
 /** A page to keep, and how far to turn it clockwise. */
@@ -15,8 +17,6 @@ export type Part =
 
 export type PictureFormat = 'jpeg' | 'png';
 
-export const NOT_ALLOWED = "This PDF's own settings don't allow changes.";
-
 const bytesOf = (doc: PDFDocument, options = '') => doc.saveToBuffer(`garbage=4,compress${options}`).asUint8Array().slice();
 
 export function arrange(doc: PDFDocument, pages: PagePlan[]): Uint8Array {
@@ -25,7 +25,9 @@ export function arrange(doc: PDFDocument, pages: PagePlan[]): Uint8Array {
     const now = object.getInheritable('Rotate');
     object.put('Rotate', ((((now.isNumber() ? now.asNumber() : 0) + turn) % 360) + 360) % 360);
   }
+  const some = pages.length < doc.countPages();
   doc.rearrangePages(pages.map(({ page }) => page));
+  if (some) giveOwnLists(doc);
   return bytesOf(doc);
 }
 

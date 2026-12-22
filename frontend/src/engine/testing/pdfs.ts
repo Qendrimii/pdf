@@ -409,3 +409,40 @@ export function photo(width: number, height: number, { seeThrough = false } = {}
   }
   return { data: pixmap.asPNG().slice(), width, height };
 }
+
+/**
+ * Three pages with one list of everything that is drawn anywhere, as many invoice programs make them.
+ * What page 3 draws is nested, and partly has no list of its own.
+ */
+export function sharedList(onEveryPage = true): Uint8Array {
+  const doc = new mupdf.PDFDocument();
+  const list = doc.addObject({ Font: standardFonts(doc), XObject: {}, Pattern: {}, ExtGState: {} });
+  const drawing = (text: string, y: number, more = '') => form(doc, list, show(60, y, text, 'F1', 12) + more);
+  const without = (text: string, y: number, more = '') => {
+    const made = drawing(text, y, more);
+    made.delete('Resources');
+    return made;
+  };
+  const all = list.get('XObject');
+  all.put('TPL1', drawing('Drawn on page 1', 700));
+  all.put('TPL2', drawing('Drawn on page 2', 700));
+  all.put('TPL3', drawing('Drawn on page 3', 700, '/Part#20two Do\n'));
+  all.put('Part two', without('Nested on page 3', 660, 'q /Pattern cs /Dots scn 60 500 200 100 re f Q\nq /Soft gs 0 0 1 rg 60 300 200 100 re f Q\n'));
+  const dots = doc.addStream(latin1('1 0 0 rg 0 0 5 5 re f\n/F1 6 Tf BT 0 8 Td (Pattern on page 3) Tj ET'), {
+    Type: 'Pattern', PatternType: 1, PaintType: 1, TilingType: 1, BBox: [0, 0, 20, 20], XStep: 20, YStep: 20, Resources: list,
+  });
+  list.get('Pattern').put('Dots', dots);
+  const mask = (text: string) => {
+    const group = form(doc, list, `1 g ${show(60, 340, text, 'F2', 24)}`);
+    group.put('Group', { S: 'Transparency', CS: 'DeviceGray' });
+    return { Type: 'ExtGState', SMask: { S: 'Luminosity', G: group } };
+  };
+  list.get('ExtGState').put('Soft', mask('Mask on page 3'));
+  list.get('ExtGState').put('Hard', mask('Mask on page 1'));
+  for (const contents of ['/TPL1 Do q /Hard gs 0 0 100 100 re f Q', '/TPL2 Do', '/TPL3 Do']) addPage(doc, list, contents);
+  if (!onEveryPage) {
+    for (let page = 0; page < 3; page++) doc.findPage(page).delete('Resources');
+    doc.getTrailer().get('Root', 'Pages').put('Resources', list);
+  }
+  return finish(doc);
+}
