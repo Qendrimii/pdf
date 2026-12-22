@@ -86,7 +86,7 @@ Opening a PDF copies it into the library as version 1 and shows the editor. The 
 | <- Library   Proforma Invoice   [Undo][Redo]  [Save][Download]|
 | [Select/Edit] [Add text] [Image] [Signature] [Highlight]     |
 +------+-------------------------------------------------------+
-| p1   |   Messrs.  SAMPLE CLIENT                            |
+| p1   |   Messrs.  SAMPLE CLIENT                              |
 | p2   |            +-------------------------------------+    |
 | p3   |            | PRISHTINE, KOSOVO (NEED TO UPD...|   |    |
 |      |            +-------------------------------------+    |
