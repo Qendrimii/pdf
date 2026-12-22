@@ -64,14 +64,16 @@ There is no login. The personal version only answers this PC, so don't put it on
 ## Publish the public version
 
 ```
-npm run build:public
+git push origin main:prod
 ```
 
-This fills `frontend/dist-public` with plain files that any web host can serve from the top of a domain. No PHP, database or settings are needed. To try it while developing, use `npm run dev:public`.
+A push to `prod` checks the app, builds the public version and puts it on [pdf.kendrix.org](https://pdf.kendrix.org) over SSH. The steps are in `.github/workflows/deploy.yml`. The repository needs the secrets `SSH_HOST`, `SSH_PORT`, `SSH_USER` and `SSH_PRIVATE_KEY`.
 
-Files are opened and changed inside the tab, and no part of the app sends them anywhere. As a second lock, the pages tell the browser to refuse connections to other sites. That covers the pages themselves, but not the background worker that runs MuPDF. If your host can set headers, send the same `Content-Security-Policy` with every file to cover the worker too.
+For another host, run `npm run build:public`. This fills `frontend/dist-public` with plain files that any web host can serve from the top of a domain. No PHP, database or settings are needed. To try it while developing, use `npm run dev:public`.
 
-Closing or reloading the tab forgets the opened file. The host should answer unknown addresses with `404.html`, as most do. Otherwise, someone who reloads while editing sees the host's own error page.
+Files are opened and changed inside the tab, and no part of the app sends them anywhere. As a second lock, the pages tell the browser to refuse connections to other sites. That covers the pages themselves, but not the background worker that runs MuPDF. The build adds an `.htaccess` that sends the same `Content-Security-Policy` with every file and so covers the worker too, on hosts that run Apache or LiteSpeed. On other hosts, set that header yourself.
+
+Closing or reloading the tab forgets the opened file. The host should answer unknown addresses with `404.html`; the `.htaccess` takes care of that as well. Otherwise, someone who reloads while editing sees the host's own error page.
 
 ## For development
 

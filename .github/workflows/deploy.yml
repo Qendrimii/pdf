@@ -1,0 +1,55 @@
+name: Deploy to pdf.kendrix.org
+
+# Puts the public version online whenever `prod` is pushed, or by hand from the Actions tab.
+# Needs the secrets SSH_HOST, SSH_PORT, SSH_USER and SSH_PRIVATE_KEY.
+on:
+  push:
+    branches: [prod]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: deploy
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build:public
+
+      - name: Upload
+        env:
+          HOST: ${{ secrets.SSH_HOST }}
+          PORT: ${{ secrets.SSH_PORT }}
+          USER_NAME: ${{ secrets.SSH_USER }}
+          KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          (umask 077 && printf '%s\n' "$KEY" > ~/.ssh/deploy_key)
+          connect="ssh -p $PORT -i $HOME/.ssh/deploy_key -o StrictHostKeyChecking=accept-new -o ConnectionAttempts=5"
+          site="domains/pdf.kendrix.org/public_html"
+
+          # The files that pages load go first, so no page ever asks for one that isn't there yet.
+          # Older ones stay for 30 days, for people who still have the previous version open.
+          rsync -az -e "$connect" dist-public/assets/ "$USER_NAME@$HOST:$site/assets/"
+          rsync -az -e "$connect" dist-public/ "$USER_NAME@$HOST:$site/"
+          $connect "$USER_NAME@$HOST" "find $site/assets -type f -mtime +30 -delete"
+
+      - name: Check that the new version is online
+        run: |
+          script=$(basename dist-public/assets/index-*.js)
+          curl -fsS --retry 5 --retry-all-errors "https://pdf.kendrix.org/?$GITHUB_SHA" | grep -F "$script"

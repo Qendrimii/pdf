@@ -18,6 +18,30 @@ const RULES = [
   "base-uri 'none'",
 ].join('; ');
 
+/**
+ * For hosts that run Apache or LiteSpeed. The policy inside the pages doesn't reach the worker that opens the PDFs; as a
+ * header it does.
+ */
+const HTACCESS = `DirectoryIndex index.html
+ErrorDocument 404 /404.html
+Options -Indexes
+AddType application/wasm .wasm
+
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css text/plain text/javascript application/javascript application/wasm image/svg+xml
+</IfModule>
+
+<IfModule mod_headers.c>
+  Header always set Content-Security-Policy "${RULES}; frame-ancestors 'none'"
+  Header always set X-Content-Type-Options "nosniff"
+  # The names of these files change with their content; everything else is asked for again after a deploy.
+  Header set Cache-Control "no-cache"
+  <FilesMatch "-[\\w-]{8}\\.(js|css|wasm|woff2)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+</IfModule>
+`;
+
 const HOME = 'Change the words in a PDF, merge, split, compress and more. Free, and your files never leave your device.';
 
 /** The licences of everything the public version ships ask for their text to be passed on. */
@@ -54,6 +78,7 @@ function publicPages(): Plugin {
       // Shown for any other address, such as a document that was open before a reload.
       writeFileSync(path.join(out, '404.html'), home);
       writeFileSync(path.join(out, 'licences.txt'), licences());
+      writeFileSync(path.join(out, '.htaccess'), HTACCESS);
     },
   };
 }
