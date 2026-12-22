@@ -17,6 +17,10 @@ class VersionStore
     {
         $version = DB::transaction(function () use ($document, $uploaded, $pageCount) {
             $number = (int) $document->versions()->max('number') + 1;
+            // A save that was interrupted can leave a file no version knows about. It is stepped over.
+            while (File::exists($this->fullPath("documents/{$document->id}/v{$number}.pdf"))) {
+                $number++;
+            }
             $path = "documents/{$document->id}/v{$number}.pdf";
             $target = $this->fullPath($path);
 

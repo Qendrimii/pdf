@@ -102,18 +102,6 @@ class DocumentApiTest extends TestCase
         $this->getJson('/api/documents')->assertJsonPath('0.latest.number', 2);
     }
 
-    public function test_a_file_already_in_the_way_is_not_overwritten(): void
-    {
-        $id = $this->upload()->json('id');
-        $path = "{$this->dir}/documents/{$id}/v2.pdf";
-        File::put($path, 'something the app does not know about');
-
-        $this->addVersion($id, self::PDF)->assertServerError();
-
-        $this->assertSame('something the app does not know about', File::get($path));
-        $this->getJson("/api/documents/{$id}/versions")->assertJsonCount(1);
-    }
-
     public function test_a_failed_database_write_leaves_no_file_behind(): void
     {
         $id = $this->upload()->json('id');
@@ -229,5 +217,19 @@ class DocumentApiTest extends TestCase
         $this->deleteJson('/api/documents/nope')->assertNotFound();
         $this->get("/api/documents/{$id}/versions/9/file")->assertNotFound();
         $this->get("/api/documents/{$id}/versions/..%2f..%2flibrary/file")->assertNotFound();
+    }
+
+    public function test_a_file_left_behind_by_an_interrupted_save_is_kept_and_does_not_block_the_next_one(): void
+    {
+        $id = $this->upload()->json('id');
+        $left = "{$this->dir}/documents/{$id}/v2.pdf";
+        File::put($left, 'half a file');
+
+        $saved = $this->addVersion($id, self::PDF.'second')->assertCreated();
+
+        $this->get("/api/documents/{$id}/versions/{$saved->json('number')}/file")->assertOk();
+        $this->assertSame(hash('sha256', self::PDF.'second'), $saved->json('sha256'));
+        $this->assertSame('half a file', File::get($left));
+        $this->addVersion($id, self::PDF.'third')->assertCreated();
     }
 }
