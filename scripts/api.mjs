@@ -5,7 +5,7 @@ import path from 'node:path';
 import { backend, php } from './php.mjs';
 
 const dataDir = process.env.KENDRIX_DATA_DIR || path.join(homedir(), 'KendrixPDF');
-const port = process.env.KENDRIX_API_PORT || '8000';
+const port = process.env.KENDRIX_API_PORT || '8137';
 process.env.KENDRIX_DATA_DIR = dataDir;
 
 mkdirSync(dataDir, { recursive: true });

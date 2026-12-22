@@ -4,7 +4,7 @@
   "private": true,
   "description": "A personal PDF editor that runs on this PC",
   "scripts": {
-    "setup": "npm install && npm --prefix frontend install && composer --working-dir=backend install",
+    "setup": "npm install && cd frontend && npm install && cd ../backend && composer install",
     "dev": "concurrently --kill-others --names api,web \"npm run dev:api\" \"npm run dev:web\"",
     "dev:api": "node scripts/api.mjs",
     "dev:web": "npm --prefix frontend run dev",
