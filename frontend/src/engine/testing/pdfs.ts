@@ -377,3 +377,35 @@ function collectStrings(obj: Obj, all: string[]) {
   if (obj.isString()) all.push(obj.asString());
   else if (obj.isArray() || obj.isDictionary()) obj.forEach((value) => void (value.isIndirect() || collectStrings(value, all)));
 }
+
+/** The first page links to the second twice: directly, and by a name kept in the document. A bookmark leads there too. */
+export function linked(): Uint8Array {
+  const doc = new mupdf.PDFDocument();
+  const fonts = standardFonts(doc);
+  for (const name of ['First page', 'Second page']) addPage(doc, { Font: fonts }, show(60, 700, name, 'F1', 12));
+  const target = [doc.findPage(1), doc.newName('Fit')];
+  const link = (y: number, dest: object) => doc.addObject({ Type: 'Annot', Subtype: 'Link', Rect: [60, y, 200, y + 20], Border: [0, 0, 0], ...dest });
+  doc.findPage(0).put('Annots', [link(600, { Dest: target }), link(500, { A: { S: 'GoTo', D: doc.newString('chapter') } })]);
+  const outlines = doc.addObject({ Type: 'Outlines', Count: 1 });
+  const bookmark = doc.addObject({ Title: doc.newString('Second page'), Dest: target, Parent: outlines });
+  outlines.put('First', bookmark);
+  outlines.put('Last', bookmark);
+  const root = doc.getTrailer().get('Root');
+  root.put('Outlines', outlines);
+  root.put('Names', { Dests: { Names: [doc.newString('chapter'), { D: target }] } });
+  return finish(doc);
+}
+
+/** A picture that goes from dark to light with a little noise, like a photo. The top quarter can be see-through. */
+export function photo(width: number, height: number, { seeThrough = false } = {}): { data: Uint8Array; width: number; height: number } {
+  const pixmap = new mupdf.Pixmap(mupdf.ColorSpace.DeviceRGB, [0, 0, width, height], seeThrough);
+  const pixels = pixmap.getPixels();
+  const parts = seeThrough ? 4 : 3;
+  for (let i = 0, at = 0; at < pixels.length; i++, at += parts) {
+    const light = 30 + (180 * (i % width)) / width + ((i * 7919) % 13);
+    const alpha = seeThrough && i < (width * height) / 4 ? 0 : 1;
+    [pixels[at], pixels[at + 1], pixels[at + 2]] = [light * alpha, light * alpha, (light + 20) * alpha];
+    if (seeThrough) pixels[at + 3] = 255 * alpha;
+  }
+  return { data: pixmap.asPNG().slice(), width, height };
+}

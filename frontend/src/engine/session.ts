@@ -10,6 +10,7 @@ import { changedWords, findElsewhere, type Place } from './elsewhere';
 import { removeHiddenCopies } from './hiddenCopies';
 import { forgetPages, readLines, readPage } from './lines';
 import { redrawText } from './redrawText';
+import { arrange, NOT_ALLOWED, pictureOf, shrink, withoutPassword, withPassword, type PagePlan, type PictureFormat } from './tools';
 import type { AddedItem, EditRequest, Point, StandardFont, TextLine } from './types';
 import { whatIsAt, type NotText } from './whatIsAt';
 
@@ -200,6 +201,29 @@ export class PdfSession {
     return bytes;
   }
 
+  /** A new PDF with only these pages, in this order. */
+  arrange(pages: PagePlan[]): Uint8Array {
+    return this.changedCopy((doc) => arrange(doc, pages));
+  }
+
+  /** The same PDF with its pictures made smaller. */
+  shrink(): Uint8Array {
+    return this.changedCopy(shrink);
+  }
+
+  withPassword(password: string): Uint8Array {
+    return this.changedCopy((doc) => withPassword(doc, password));
+  }
+
+  /** Whoever could open the PDF may have it without its password. */
+  withoutPassword(): Uint8Array {
+    return this.copy(withoutPassword);
+  }
+
+  pictureOf(page: number, format: PictureFormat): Uint8Array {
+    return pictureOf(this.doc, page, format);
+  }
+
   close() {
     this.doc.destroy();
     this.snapshots = [];
@@ -212,6 +236,20 @@ export class PdfSession {
     while (total > this.maxSnapshotBytes && this.snapshots.length > 2) total -= this.snapshots.shift()!.bytes.length;
     this.current = this.snapshots.length - 1;
     this.reopen();
+  }
+
+  private changedCopy(make: (doc: PDFDocument) => Uint8Array): Uint8Array {
+    if (!this.doc.hasPermission('edit')) throw new Error(NOT_ALLOWED);
+    return this.copy(make);
+  }
+
+  private copy(make: (doc: PDFDocument) => Uint8Array): Uint8Array {
+    const doc = this.openCurrent();
+    try {
+      return make(doc);
+    } finally {
+      doc.destroy();
+    }
   }
 
   private openCurrent(): PDFDocument {
