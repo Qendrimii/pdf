@@ -12,7 +12,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
       <Header />
       <main className="flex-1">{children}</main>
       <Toaster
-        position="bottom-right"
+        position={window.innerWidth < 640 ? 'top-center' : 'bottom-right'} // On a phone the buttons are at the bottom.
         toastOptions={{
           duration: 4000,
           style: {

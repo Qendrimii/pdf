@@ -31,7 +31,7 @@ export async function download(page: Page): Promise<{ name: string; pdf: PdfSess
     };
   });
   const started = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Download' }).click();
+  await page.getByRole('button', { name: 'Download', exact: true }).click();
   const name = (await started).suggestedFilename();
   const bytes = await page.evaluate(async () => [
     ...new Uint8Array(await (window as unknown as { lastFile: Blob }).lastFile.arrayBuffer()),

@@ -121,6 +121,7 @@ test('arrange: move, turn and remove pages', async ({ page }) => {
   await page.mouse.down();
   await page.mouse.move(to!.x + 40, to!.y + 60, { steps: 12 });
   await page.mouse.move(to!.x + 80, to!.y + 60, { steps: 4 });
+  await page.waitForTimeout(100); // No hand lets go in the same instant as it moves.
   await page.mouse.up();
   await expect(cards.nth(2).getByRole('button', { name: 'Turn page 1' })).toBeVisible();
   await page.waitForTimeout(100); // Right after a drop, a click is taken for the end of the drag.
@@ -387,4 +388,14 @@ test('splitting a long document shows how far it is', async ({ page }) => {
   await expect(page.getByRole('status').filter({ hasText: /Page \d+ of 300/ })).toBeVisible();
   const { bytes } = await result(page);
   expect(Object.keys((await JSZip.loadAsync(bytes)).files)).toHaveLength(300);
+});
+
+test('on a phone a message does not cover the button', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/merge');
+  await choose(page, pdfFile('One', linked()), pdfFile('Two', twoLayer()), other('notes.docx'));
+  await expect(page.getByRole('listitem')).toHaveCount(2);
+  const message = await page.getByText("notes.docx can't be used here").boundingBox();
+  const button = await page.getByRole('button', { name: 'Merge 2 files' }).boundingBox();
+  expect(message!.y + message!.height).toBeLessThan(button!.y);
 });
