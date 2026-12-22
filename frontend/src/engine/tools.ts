@@ -2,14 +2,8 @@
 import * as mupdf from 'mupdf';
 import type { PDFDocument, PDFObject } from 'mupdf';
 import { NOT_ALLOWED } from './messages';
-import { giveOwnLists } from './ownLists';
+import { bytesOf, entriesOf, partsOf, settle } from './objects';
 import { shrinkPictures } from './shrinkPictures';
-
-/** A page to keep, and how far to turn it clockwise. */
-export interface PagePlan {
-  page: number;
-  turn: number;
-}
 
 export type Part =
   | { kind: 'pdf'; bytes: Uint8Array; password?: string }
@@ -17,19 +11,7 @@ export type Part =
 
 export type PictureFormat = 'jpeg' | 'png';
 
-const bytesOf = (doc: PDFDocument, options = '') => doc.saveToBuffer(`garbage=4,compress${options}`).asUint8Array().slice();
-
-export function arrange(doc: PDFDocument, pages: PagePlan[]): Uint8Array {
-  for (const { page, turn } of pages) {
-    const object = doc.findPage(page);
-    const now = object.getInheritable('Rotate');
-    object.put('Rotate', ((((now.isNumber() ? now.asNumber() : 0) + turn) % 360) + 360) % 360);
-  }
-  const some = pages.length < doc.countPages();
-  doc.rearrangePages(pages.map(({ page }) => page));
-  if (some) giveOwnLists(doc);
-  return bytesOf(doc);
-}
+const SMALL = 'garbage=4,compress';
 
 const DOTS_PER_INCH = 200;
 
@@ -44,16 +26,16 @@ export function pictureOf(doc: PDFDocument, page: number, format: PictureFormat)
 
 export function shrink(doc: PDFDocument): Uint8Array {
   shrinkPictures(doc);
-  return bytesOf(doc, ',compress-fonts,compress-images');
+  return bytesOf(doc, `${SMALL},compress-fonts,compress-images`);
 }
 
 export function withPassword(doc: PDFDocument, password: string): Uint8Array {
   if (!password) throw new Error("The password can't be empty.");
-  if (password.includes(',')) throw new Error("The password can't have a comma in it.");
-  return bytesOf(doc, `,encrypt=aes-256,user-password=${password},owner-password=${password}`);
+  const quoted = `"${password.replaceAll('"', '""')}"`;
+  return bytesOf(doc, `${SMALL},encrypt=aes-256,user-password=${quoted},owner-password=${quoted}`);
 }
 
-export const withoutPassword = (doc: PDFDocument): Uint8Array => bytesOf(doc, ',encrypt=none');
+export const withoutPassword = (doc: PDFDocument): Uint8Array => bytesOf(doc, `${SMALL},encrypt=none`);
 
 /** Joins PDFs and pictures, in this order, into one new PDF. */
 export function combine(parts: Part[]): Uint8Array {
@@ -64,9 +46,7 @@ export function combine(parts: Part[]): Uint8Array {
     else addPicture(out, part);
   }
   layers.finish();
-  const bytes = bytesOf(out);
-  out.destroy();
-  return bytes;
+  return bytesOf(out, SMALL);
 }
 
 const LONGEST_SIDE = 842; // As long as an A4 page, in points.
@@ -74,12 +54,11 @@ const LONGEST_SIDE = 842; // As long as an A4 page, in points.
 function addPicture(out: PDFDocument, { data, width, height }: Extract<Part, { kind: 'picture' }>) {
   const scale = Math.min(1, LONGEST_SIDE / Math.max(width, height));
   const [w, h] = [Math.round(width * scale), Math.round(height * scale)];
-  const image = out.addImage(new mupdf.Image(data));
+  const picture = new mupdf.Image(data);
+  const image = out.addImage(picture);
+  picture.destroy();
   out.insertPage(-1, out.addPage([0, 0, w, h], 0, { XObject: { P: image } }, `q ${w} 0 0 ${h} 0 0 cm /P Do Q`));
 }
-
-/** Settings a page can take over from the groups of pages it is in. */
-const INHERITED = ['Resources', 'MediaBox', 'CropBox', 'Rotate'];
 
 function addPdf(out: PDFDocument, { bytes, password }: Extract<Part, { kind: 'pdf' }>, layers: Layers) {
   const doc = mupdf.Document.openDocument(bytes, 'application/pdf').asPDF()!;
@@ -89,17 +68,22 @@ function addPdf(out: PDFDocument, { bytes, password }: Extract<Part, { kind: 'pd
   doc.bake(false, true);
   const pages = Array.from({ length: doc.countPages() }, (_, i) => doc.findPage(i));
   const places = namedPlaces(doc);
-  for (const page of pages) {
-    for (const key of INHERITED) {
-      const value = page.getInheritable(key);
-      if (!value.isNull()) page.put(key, value);
-    }
-    page.get('Annots').forEach((note) => followName(note, places));
-  }
-  for (const page of pages) for (const key of ['Parent', 'StructParents', 'B']) page.delete(key);
-  // One map for the whole document, so that links between its pages lead to the new pages.
+  const contents = pages.map((page) => {
+    settle(doc, page);
+    for (const note of partsOf(page.get('Annots'))) followName(note, places);
+    for (const key of ['Parent', 'StructParents', 'B']) page.delete(key);
+    const entries = entriesOf(page);
+    for (const [name] of entries) page.delete(name);
+    return entries;
+  });
+  // Pages lead to other pages, which lead to others. So all pages move first, while they are empty, and
+  // then what is on them: every link finds the page it leads to in its new place.
   const map = out.newGraftMap();
-  for (const page of pages) out.insertPage(-1, map.graftObject(page));
+  const moved = pages.map((page) => map.graftObject(page));
+  for (const [i, page] of moved.entries()) {
+    for (const [name, value] of contents[i]) page.put(map.graftObject(name), map.graftObject(value));
+    out.insertPage(-1, page);
+  }
   const settings = doc.getTrailer().get('Root', 'OCProperties');
   if (settings.isDictionary()) layers.add(map.graftObject(settings));
   doc.destroy();

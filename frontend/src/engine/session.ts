@@ -3,6 +3,7 @@
 import * as mupdf from 'mupdf';
 import type { PDFDocument, PDFObject } from 'mupdf';
 import { addItems, lettersNotIn } from './addItems';
+import { arrange, type PagePlan } from './arrange';
 import { checkText, lettersOf } from './checkText';
 import { changedPixels, takePicture, type Picture } from './compare';
 import { editText, previewEdit, type EditPreview } from './editText';
@@ -11,7 +12,8 @@ import { removeHiddenCopies } from './hiddenCopies';
 import { forgetPages, readLines, readPage } from './lines';
 import { redrawText } from './redrawText';
 import { NOT_ALLOWED } from './messages';
-import { arrange, pictureOf, shrink, withoutPassword, withPassword, type PagePlan, type PictureFormat } from './tools';
+import { bytesOf } from './objects';
+import { pictureOf, shrink, withoutPassword, withPassword, type PictureFormat } from './tools';
 import type { AddedItem, EditRequest, Point, StandardFont, TextLine } from './types';
 import { whatIsAt, type NotText } from './whatIsAt';
 
@@ -26,6 +28,8 @@ export interface PdfInfo {
   canEdit: boolean;
   /** Has a certificate signature, which any change makes invalid. */
   signed: boolean;
+  /** Carries other files along. */
+  attached: boolean;
 }
 
 export type EditResult =
@@ -78,7 +82,7 @@ export class PdfSession {
       const [x0, y0, x1, y1] = this.doc.loadPage(i).getBounds();
       return { width: x1 - x0, height: y1 - y0 };
     });
-    return { pages, canEdit: this.doc.hasPermission('edit'), signed: isSigned(this.doc) };
+    return { pages, canEdit: this.doc.hasPermission('edit'), signed: isSigned(this.doc), attached: hasFiles(this.doc) };
   }
 
   render(page: number, scale: number): Picture {
@@ -197,7 +201,7 @@ export class PdfSession {
   export(items: AddedItem[]): Uint8Array {
     const doc = this.openCurrent();
     if (items.length) addItems(doc, items);
-    const bytes = doc.saveToBuffer('garbage=4,compress').asUint8Array().slice();
+    const bytes = bytesOf(doc, 'garbage=4,compress');
     doc.destroy();
     return bytes;
   }
@@ -231,7 +235,7 @@ export class PdfSession {
   }
 
   private keep(page: number) {
-    const bytes = this.doc.saveToBuffer('').asUint8Array().slice();
+    const bytes = bytesOf(this.doc, '');
     this.snapshots = [...this.snapshots.slice(0, this.current + 1), { bytes, page }];
     let total = this.snapshots.reduce((sum, s) => sum + s.bytes.length, 0);
     while (total > this.maxSnapshotBytes && this.snapshots.length > 2) total -= this.snapshots.shift()!.bytes.length;
@@ -272,6 +276,12 @@ function showsImage(page: mupdf.Page): boolean {
   page.runPageContents(device, mupdf.Matrix.identity);
   device.close();
   return found;
+}
+
+function hasFiles(doc: PDFDocument): boolean {
+  // The engine can't look for names in a document without any.
+  const names = doc.getTrailer().get('Root', 'Names');
+  return names.isDictionary() && Object.keys(doc.loadNameTree('EmbeddedFiles')).length > 0;
 }
 
 function isSigned(doc: PDFDocument): boolean {

@@ -35,7 +35,7 @@ function draw(doc: PDFDocument, item: AddedItem, index: number, resources: Resou
       return `${numbers(width, 0, 0, -height, x, y + height)} cm /${name} Do`;
     case 'text': {
       const missing = lettersNotIn(item.font, item.text);
-      if (missing.length) throw new Error(`No available font has ${missing.join(' ')}`);
+      if (missing.length) throw new Error(`No available font has ${missing.join(' ')}.`);
       const font = standardFont(item.font);
       resources.Font[name] = doc.addFont(new mupdf.Font(item.font));
       const lines = item.text.split('\n').map((line, i) => {

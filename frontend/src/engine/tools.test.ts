@@ -4,6 +4,7 @@ import { changedPixels, type Picture } from './compare';
 import { PdfSession } from './session';
 import * as pdfs from './testing/pdfs';
 import { hiddenLayer, linked, locked, noEditPermission, offsetCropBox, outsideThePage, photo, rotated, scan, storedText, twoLayer } from './testing/pdfs';
+import { linkedPages } from './testing/raw';
 import { combine, type Part } from './tools';
 
 const open = (bytes: Uint8Array, password?: string) => {
@@ -36,6 +37,20 @@ describe('merging', () => {
     const merged = mupdf.Document.openDocument(combine([pdf(twoLayer()), pdf(linked())]), 'application/pdf');
     const targets = merged.loadPage(2).getLinks().map((link) => merged.resolveLink(link));
     expect(targets).toEqual([3, 3]);
+  });
+
+  test.each([
+    ['links to the next one', (page: number, count: number) => [(page + 1) % count]],
+    ['links to a few others', (page: number, count: number) => [0, (page * 7) % count, (page * 13 + 5) % count]],
+  ])('a long document in which every page %s', (_, to) => {
+    const count = 200;
+    const merged = mupdf.Document.openDocument(combine([pdf(twoLayer()), pdf(linkedPages(count, (page) => to(page, count)))]), 'application/pdf');
+    expect(merged.countPages()).toBe(count + 2);
+    for (let page = 0; page < count; page++) {
+      const copy = merged.loadPage(page + 2);
+      expect(copy.toStructuredText('').asText().trim()).toBe(`Page ${page + 1}`);
+      expect(copy.getLinks().map((link) => merged.resolveLink(link) - 2)).toEqual(to(page, count));
+    }
   });
 
   test('a locked PDF can be merged with its password, and the result is not locked', () => {
@@ -159,7 +174,7 @@ describe('compressing', () => {
 });
 
 describe('passwords', () => {
-  test.each(['simple', 'with space', 'a=b', 'ë€ş"\''])('locks a PDF with %s', (password) => {
+  test.each(['simple', 'with space', 'a=b', 'ë€ş"\'', 'a,b', ',', '"quoted"', '""', '"', 'back\\', ' '])('locks a PDF with %s', (password) => {
     const result = open(twoLayer()).withPassword(password);
     expect(storedText(twoLayer())).toContain('Reference 4145');
     expect(Buffer.from(result).toString('latin1')).not.toContain('Reference 4145');
@@ -168,8 +183,7 @@ describe('passwords', () => {
     expect(open(result, password).info().canEdit).toBe(true);
   });
 
-  test('refuses a password the file format would misread', () => {
-    expect(() => open(twoLayer()).withPassword('a,b')).toThrow('comma');
+  test('refuses an empty password', () => {
     expect(() => open(twoLayer()).withPassword('')).toThrow('empty');
   });
 

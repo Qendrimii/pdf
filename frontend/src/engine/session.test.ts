@@ -19,7 +19,7 @@ function edit(session: PdfSession, from: string, text: string, { page = 0, accep
 describe('opening', () => {
   test('a normal document', () => {
     const info = open(pdfs.twoLayer()).info();
-    expect(info).toEqual({ pages: [{ width: 595, height: 842 }, { width: 595, height: 842 }], canEdit: true, signed: false });
+    expect(info).toEqual({ pages: [{ width: 595, height: 842 }, { width: 595, height: 842 }], canEdit: true, signed: false, attached: false });
   });
   test('a file that is not a PDF', () => {
     expect(PdfSession.open(new TextEncoder().encode('hello')).status).toBe('invalid');

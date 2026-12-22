@@ -1,4 +1,5 @@
 // Runs one open PDF off the main thread, so the screen never freezes while MuPDF works.
+import { explain } from './messages';
 import { PdfSession } from './session';
 import { READY, type Reply, type Request } from './protocol';
 import { combine } from './tools';
@@ -25,7 +26,8 @@ scope.onmessage = ({ data: { id, method, args } }) => {
     }
     scope.postMessage({ id, value }, buffersIn(value));
   } catch (error) {
-    scope.postMessage({ id, error: error instanceof Error ? error.message : String(error) }, []);
+    console.error(error);
+    scope.postMessage({ id, error: explain(error) }, []);
   }
 };
 
