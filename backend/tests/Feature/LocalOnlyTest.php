@@ -42,4 +42,12 @@ class LocalOnlyTest extends TestCase
             'an image or link on another site' => ['localhost:5173', ['Sec-Fetch-Site' => 'cross-site']],
         ];
     }
+
+    public function test_answers_never_invite_other_sites(): void
+    {
+        $this->withHeaders(['Origin' => 'http://localhost:5173'])
+            ->get('http://localhost:5173/api/documents')
+            ->assertOk()
+            ->assertHeaderMissing('Access-Control-Allow-Origin');
+    }
 }
