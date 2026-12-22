@@ -220,6 +220,84 @@ test.describe('adding', () => {
   });
 });
 
+test('an added item dragged to another page is on that page in the file', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await addPdf(page, uniqueName('Across'), pdfs.twoLayer());
+  await button(page, 'Zoom out').click();
+  await button(page, 'Zoom out').click();
+  await button(page, 'Zoom out').click();
+  await button(page, 'Add text').click();
+  await paper(page).click({ position: { x: 200, y: 300 } });
+  await page.keyboard.type('Moved note');
+  await page.keyboard.press('Control+Enter');
+  await paper(page, 2).scrollIntoViewIfNeeded();
+  await paper(page).evaluate((el) => el.scrollIntoView({ block: 'end' }));
+  await page.mouse.wheel(0, 200);
+  await page.waitForTimeout(300);
+
+  const item = (await button(page, 'Added text').boundingBox())!;
+  const second = (await paper(page, 2).boundingBox())!;
+  await page.mouse.move(item.x + 5, item.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(item.x + 45, second.y + 65, { steps: 6 });
+  await page.mouse.up();
+
+  const on = page.getByRole('region', { name: 'Page 2' }).getByRole('button', { name: 'Added text' });
+  await expect(on).toHaveCount(1);
+  const shown = (await on.boundingBox())!;
+  const sheet = (await paper(page, 2).boundingBox())!;
+  const { pdf } = await download(page);
+  expect(texts(pdf)).not.toContain('Moved note');
+  const saved = pdf.read(1).lines.find((l) => l.text === 'Moved note')!;
+  const zoom = sheet.width / 595;
+  expect(saved.bbox[0]).toBeCloseTo((shown.x - sheet.x) / zoom, 0);
+  expect(Math.abs(saved.bbox[1] - (shown.y - sheet.y) / zoom)).toBeLessThan(3);
+});
+
+test('added items stay on the page, and text too wide for it is pointed out', async ({ page }) => {
+  await addPdf(page, uniqueName('Edge'), pdfs.twoLayer());
+  await button(page, 'Add text').click();
+  await paper(page).click({ position: { x: 700, y: 400 } });
+  await page.keyboard.type('Longer than the room that is left');
+  await page.keyboard.press('Control+Enter');
+  const inside = async () => {
+    const [box, sheet] = [(await button(page, 'Added text').boundingBox())!, (await paper(page).boundingBox())!];
+    return box.x >= sheet.x - 1 && box.x + box.width <= sheet.x + sheet.width + 1;
+  };
+  await expect.poll(inside).toBe(true);
+  await expect(page.getByText('wider than the page')).toHaveCount(0);
+  expect(texts((await download(page)).pdf)).toContain('Longer than the room that is left');
+
+  await button(page, 'Added text').dblclick();
+  await page.keyboard.type(' and longer'.repeat(12));
+  await page.keyboard.press('Control+Enter');
+  await expect(page.getByText('wider than the page')).toBeVisible();
+});
+
+test('says why something can not be changed', async ({ page }) => {
+  await addPdf(page, uniqueName('Why'), pdfs.outsideThePage());
+  await paper(page).click({ position: { x: 301 * 1.25, y: 510 * 1.25 } });
+  await expect(page.getByText('part of a picture or drawing')).toBeVisible();
+  await button(page, 'Go to page 2').click();
+  await paper(page, 2).click({ position: { x: 100 * 1.25, y: 232 * 1.25 } });
+  await expect(page.getByText('This is a form field')).toBeVisible();
+  await paper(page, 2).click({ position: { x: 100 * 1.25, y: 315 * 1.25 } });
+  await expect(page.getByText('This is a note')).toBeVisible();
+});
+
+test('invisible words over a scan are left alone, with the reason; text that gets cut off is reported', async ({ page }) => {
+  await addPdf(page, uniqueName('Words'), pdfs.scanWithWords());
+  await line(page, 'Recognised words').click();
+  await field(page).fill('Other');
+  await field(page).press('Enter');
+  await expect(page.getByText('These words are invisible')).toBeVisible();
+  await expect(button(page, 'Undo')).toBeDisabled();
+
+  await addPdf(page, uniqueName('Cells'), pdfs.clippedCells());
+  await change(page, 'Agim', 'Agim Berisha Prishtina e re');
+  await expect(page.getByText("can't be seen")).toBeVisible();
+});
+
 test('text that is still being typed is part of what is saved or downloaded', async ({ page }) => {
   await addPdf(page, uniqueName('Typing'), pdfs.twoLayer());
   await line(page, '12 March 2026').click();

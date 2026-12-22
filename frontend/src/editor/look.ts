@@ -40,3 +40,17 @@ export function withSize(item: AddedText, size: number): AddedText {
   const allowed = Math.min(200, Math.max(4, size));
   return { ...item, size: allowed, ...measureText(item.text, allowed, item.font) };
 }
+
+/** Whatever sticks out of the page would be missing from the file, so items are kept inside it. Only text can still be too wide. */
+export function fitOnPage(item: AddedItem, page: { width: number; height: number }): AddedItem {
+  let { width, height } = item;
+  if (item.kind === 'highlight') [width, height] = [Math.min(width, page.width), Math.min(height, page.height)];
+  if (item.kind === 'image') {
+    const by = Math.min(1, page.width / width, page.height / height);
+    [width, height] = [width * by, height * by];
+  }
+  const x = Math.max(0, Math.min(item.x, page.width - width));
+  const y = Math.max(0, Math.min(item.y, page.height - height));
+  const fits = x === item.x && y === item.y && width === item.width && height === item.height;
+  return fits ? item : { ...item, x, y, width, height };
+}

@@ -8,7 +8,7 @@ import type { EditPreview } from '../engine/editText';
 import type { Place } from '../engine/elsewhere';
 import type { AddedItem, EditRequest, Keep, StandardFont, TextLine } from '../engine/types';
 import { library, type LibraryDocument } from '../library/api';
-import type { AddedText } from './look';
+import { fitOnPage, type AddedText } from './look';
 import { addText, changeItems, clean, isDirty, pageOf, redone, undone, type History } from './history';
 
 /** A change to a line of text, as asked for on screen. */
@@ -176,6 +176,9 @@ export const useEditor = create<EditorState>()((set, get) => {
             return null;
           }
           if (change.unseen && result.font) toast(`Its own font can't write the new text, so that line now uses ${result.font}.`);
+          if (result.cut) {
+            toast("Part of the new text can't be seen: it runs past the edge of the page, or of the box it is in.", { duration: 8000 });
+          }
           const steps = await pdf.undoSteps();
           const { page } = change;
           set((s) => ({
@@ -196,7 +199,14 @@ export const useEditor = create<EditorState>()((set, get) => {
     },
 
     changeItems(change) {
-      if (!get().working) set((s) => ({ history: changeItems(s.history, change(s.history.items)) }));
+      const { working, pdf, history } = get();
+      if (working || !pdf) return;
+      const pages = pdf.info.pages;
+      const items = change(history.items).map((item) => (history.items.includes(item) ? item : fitOnPage(item, pages[item.page])));
+      if (items.some((item) => !history.items.includes(item) && item.width > pages[item.page].width)) {
+        toast('This text is wider than the page. What sticks out will not be in the file, so put it on more lines.', { duration: 8000 });
+      }
+      set({ history: changeItems(history, items) });
     },
 
     writeText: (item) =>

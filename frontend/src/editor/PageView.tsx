@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState, type PointerEvent, type RefObject } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from 'react';
+import toast from 'react-hot-toast';
 import type { AddedItem, Point, TextLine } from '../engine/types';
+import type { NotText } from '../engine/whatIsAt';
 import { ItemView, TextTyping } from './Items';
 import { LineEditor } from './LineEditor';
 import { drawPicture, type AddedText } from './look';
@@ -7,6 +9,12 @@ import { useEditor } from './store';
 
 export type Tool = 'edit' | 'text' | 'highlight';
 export const HIGHLIGHT = '#ffee00';
+
+const REASONS: Record<NotText, string> = {
+  field: "This is a form field. It can't be filled in here, but you can add text on top.",
+  note: "This is a note or stamp on top of the page, so its words can't be changed here.",
+  drawing: "This is part of a picture or drawing, not text, so it can't be changed. You can add text on top.",
+};
 
 interface Props {
   page: number;
@@ -53,6 +61,7 @@ function usePicture(canvas: RefObject<HTMLCanvasElement | null>, page: number, s
 export function PageView({ page, size, zoom, tool, onToolUsed, selected, onSelect }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const asking = useRef(false);
   const near = useNear(box);
   const pdf = useEditor((s) => s.pdf);
   const changes = useEditor((s) => s.changes[page] ?? 0);
@@ -74,13 +83,15 @@ export function PageView({ page, size, zoom, tool, onToolUsed, selected, onSelec
     return () => void (current = false);
   }, [pdf, page, near, changes]);
 
-  const pointOf = (event: PointerEvent): Point => {
+  const pointOf = (event: MouseEvent): Point => {
     const { left, top } = box.current!.getBoundingClientRect();
     return [(event.clientX - left) / zoom, (event.clientY - top) / zoom];
   };
   const place = (kind: 'text' | 'highlight', x: number, y: number) => ({ id: crypto.randomUUID(), page, x, y, width: 0, height: 0, kind });
 
   const onPointerDown = (event: PointerEvent) => {
+    // A click that only finishes something else asks for nothing.
+    asking.current = tool === 'edit' && canEdit && !editing && !newText && !selected;
     onSelect(null);
     if (event.button !== 0 || !canEdit) return;
     const [x, y] = pointOf(event);
@@ -101,6 +112,14 @@ export function PageView({ page, size, zoom, tool, onToolUsed, selected, onSelec
     width: Math.abs(marking.to[0] - marking.from[0]),
     height: Math.abs(marking.to[1] - marking.from[1]),
   };
+  /** There is no line here, or it would have been clicked instead of the page. */
+  const onClick = (event: MouseEvent) => {
+    if (!asking.current || event.target !== canvas.current) return;
+    pdf?.whatIsAt(page, pointOf(event)).then(
+      (what) => what && toast(REASONS[what], { id: 'reason' }),
+      () => {},
+    );
+  };
   const onPointerUp = () => {
     setMarking(null);
     if (!area || area.width < 3 || area.height < 3) return;
@@ -115,9 +134,11 @@ export function PageView({ page, size, zoom, tool, onToolUsed, selected, onSelec
       )}
       <div
         ref={box}
+        data-paper={page}
         className={`relative bg-white shadow-md ${tool === 'edit' ? '' : 'cursor-crosshair touch-none select-none'}`}
         style={{ width: size.width * zoom, height: size.height * zoom }}
         onPointerDown={onPointerDown}
+        onClick={onClick}
         onPointerMove={(event) => marking && setMarking({ ...marking, to: pointOf(event) })}
         onPointerUp={onPointerUp}
         onPointerCancel={() => setMarking(null)}

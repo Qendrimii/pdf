@@ -43,8 +43,12 @@ export function ItemView({ item, zoom, selected, onSelect }: { item: AddedItem; 
     setDraft(resize ? resized(item, dx, dy) : { ...item, x: item.x + dx, y: item.y + dy });
   };
   const end = () => {
+    const moved = gesture.current && !gesture.current.resize;
     gesture.current = null;
-    if (draft) useEditor.getState().changeItems((items) => items.map((i) => (i.id === item.id ? draft : i)));
+    if (draft) {
+      const placed = moved ? dropped(draft, box.current!.offsetParent!, zoom) : draft;
+      useEditor.getState().changeItems((items) => items.map((i) => (i.id === item.id ? placed : i)));
+    }
     setDraft(null);
   };
   const drag = (resize: boolean) => ({ onPointerDown: start(resize), onPointerMove: move, onPointerUp: end, onPointerCancel: end });
@@ -86,6 +90,19 @@ export function ItemView({ item, zoom, selected, onSelect }: { item: AddedItem; 
 function Picture({ data }: { data: Uint8Array }) {
   const url = useMemo(() => URL.createObjectURL(new Blob([data as Uint8Array<ArrayBuffer>])), [data]);
   return <img src={url} alt="" draggable={false} className="h-full w-full max-w-none" />;
+}
+
+/** Moves a dragged item to the page its middle was dropped on. */
+function dropped(item: AddedItem, from: Element, zoom: number): AddedItem {
+  const start = from.getBoundingClientRect();
+  const x = start.left + (item.x + item.width / 2) * zoom;
+  const y = start.top + (item.y + item.height / 2) * zoom;
+  for (const paper of document.querySelectorAll<HTMLElement>('[data-paper]')) {
+    const { left, top, right, bottom } = paper.getBoundingClientRect();
+    if (x < left || x > right || y < top || y > bottom) continue;
+    return { ...item, page: Number(paper.dataset.paper), x: item.x + (start.left - left) / zoom, y: item.y + (start.top - top) / zoom };
+  }
+  return item;
 }
 
 /** Highlights stretch freely; pictures and text keep their proportions. */
