@@ -81,13 +81,28 @@ Closing or reloading the tab forgets the opened file. The host should answer unk
 |---|---|
 | `npm test` | API and PDF engine tests |
 | `npm run test:e2e` | Tests in the installed Chrome, with an empty library of their own |
+| `npm run lint` | Lint and formatting, for both parts |
+| `npm run format` | Formats both parts |
 | `npm --prefix frontend run typecheck` | Type check |
-| `npm --prefix frontend run lint` | Lint |
 
-- `frontend/src/engine` edits the PDFs, with [MuPDF](https://mupdf.com) in a web worker. `editText.ts` changes the instruction that draws a line; `redrawText.ts` is the fallback; `session.ts` checks every edit by comparing the page before and after.
-- `backend` is a small Laravel API that stores documents and versions. It never changes a PDF.
-- `backend-old` and `frontend-old` are the parts of the January 2026 version that this one replaced.
-- The design is in `docs/superpowers/specs`.
+```
+frontend/          The app: React and TypeScript, built with Vite
+  src/engine/      Reads and changes PDFs, with MuPDF in a web worker. Knows nothing of the screens.
+  src/editor/      The editor
+  src/tools/       The tools for whole PDFs, and the public home page
+  src/library/     The library of the personal version, and opening files
+  src/components/  Shared by the screens
+  build/           Turns the public version into plain files for any web host
+  e2e/             Tests in a real browser
+backend/           A small Laravel API that stores documents and versions. It never changes a PDF.
+scripts/           Start PHP with this project's own settings
+```
+
+A line of text is changed in three steps:
+
+1. `editText.ts` changes the instruction that draws the line, and nothing else.
+2. If the page draws it in a way that can't be followed, `redrawText.ts` lets [MuPDF](https://mupdf.com) remove the line and draws the new one in its place.
+3. `session.ts` compares the page before and after. If anything else looks different, you see both and decide.
 
 ## Licence
 
