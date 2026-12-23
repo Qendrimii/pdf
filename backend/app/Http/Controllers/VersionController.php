@@ -3,23 +3,22 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\PdfUpload;
+use App\Http\Resources\VersionResource;
 use App\Models\Document;
 use App\Services\VersionStore;
-use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class VersionController extends Controller
 {
-    public function index(Document $document): JsonResponse
+    public function index(Document $document): AnonymousResourceCollection
     {
-        return response()->json($document->versions);
+        return VersionResource::collection($document->versions);
     }
 
-    public function store(PdfUpload $request, Document $document, VersionStore $store): JsonResponse
+    public function store(PdfUpload $request, Document $document, VersionStore $store): VersionResource
     {
-        return response()->json(
-            $store->add($document, $request->uploadedPath(), $request->pageCount()), 201
-        );
+        return new VersionResource($store->add($document, $request->uploadedPath(), $request->pageCount()));
     }
 
     public function file(Document $document, int $number, VersionStore $store): BinaryFileResponse

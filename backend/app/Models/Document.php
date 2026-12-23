@@ -22,15 +22,4 @@ class Document extends Model
     {
         return $this->hasOne(Version::class)->ofMany('number', 'max');
     }
-
-    public function toArray(): array
-    {
-        return [
-            'id' => $this->id,
-            'name' => $this->name,
-            'createdAt' => $this->created_at->toIso8601ZuluString(),
-            'updatedAt' => $this->updated_at->toIso8601ZuluString(),
-            'latest' => $this->latest?->toArray(),
-        ];
-    }
 }

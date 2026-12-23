@@ -3,10 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\PdfUpload;
+use App\Http\Resources\DocumentResource;
 use App\Models\Document;
 use App\Services\VersionStore;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 
@@ -14,14 +15,14 @@ class DocumentController extends Controller
 {
     private const NAME = ['required', 'string', 'max:255'];
 
-    public function index(): JsonResponse
+    public function index(): AnonymousResourceCollection
     {
-        return response()->json(
+        return DocumentResource::collection(
             Document::with('latest')->orderByDesc('updated_at')->orderByDesc('id')->get()
         );
     }
 
-    public function store(PdfUpload $request, VersionStore $store): JsonResponse
+    public function store(PdfUpload $request, VersionStore $store): DocumentResource
     {
         $name = $request->validate(['name' => self::NAME])['name'];
 
@@ -32,14 +33,14 @@ class DocumentController extends Controller
             return $document;
         });
 
-        return response()->json($document, 201);
+        return new DocumentResource($document);
     }
 
-    public function update(Request $request, Document $document): JsonResponse
+    public function update(Request $request, Document $document): DocumentResource
     {
         $document->update($request->validate(['name' => self::NAME]));
 
-        return response()->json($document);
+        return new DocumentResource($document);
     }
 
     public function destroy(Document $document, VersionStore $store): Response
