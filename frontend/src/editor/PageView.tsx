@@ -29,6 +29,15 @@ interface Props {
   onSelect: (id: string | null) => void;
 }
 
+type Area = Pick<AddedItem, 'x' | 'y' | 'width' | 'height'>;
+
+const between = ([x0, y0]: Point, [x1, y1]: Point): Area => ({
+  x: Math.min(x0, x1),
+  y: Math.min(y0, y1),
+  width: Math.abs(x1 - x0),
+  height: Math.abs(y1 - y0),
+});
+
 /** Draws a page, again whenever it changes. */
 function usePicture(canvas: RefObject<HTMLCanvasElement | null>, page: number, scale: number, near: boolean) {
   const pdf = useEditor((s) => s.pdf);
@@ -61,7 +70,9 @@ export function PageView({ page, size, zoom, tool, onToolUsed, selected, onSelec
   const [content, setContent] = useState<{ lines: TextLine[]; picture: boolean }>({ lines: [], picture: false });
   const [editing, setEditing] = useState<TextLine | null>(null);
   const [newText, setNewText] = useState<AddedText | null>(null);
-  const [marking, setMarking] = useState<{ from: Point; to: Point } | null>(null);
+  /** Where the highlight that is being drawn began. */
+  const corner = useRef<Point | null>(null);
+  const [area, setArea] = useState<Area | null>(null);
   const problem = usePicture(canvas, page, zoom * window.devicePixelRatio, near);
   const canEdit = pdf?.info.canEdit ?? false;
 
@@ -103,14 +114,8 @@ export function PageView({ page, size, zoom, tool, onToolUsed, selected, onSelec
     if (tool === 'highlight') {
       event.preventDefault();
       event.currentTarget.setPointerCapture(event.pointerId);
-      setMarking({ from: [x, y], to: [x, y] });
+      corner.current = [x, y];
     }
-  };
-  const area = marking && {
-    x: Math.min(marking.from[0], marking.to[0]),
-    y: Math.min(marking.from[1], marking.to[1]),
-    width: Math.abs(marking.to[0] - marking.from[0]),
-    height: Math.abs(marking.to[1] - marking.from[1]),
   };
   /** There is no line here, or it would have been clicked instead of the page. */
   const onClick = (event: MouseEvent) => {
@@ -120,10 +125,19 @@ export function PageView({ page, size, zoom, tool, onToolUsed, selected, onSelec
       () => {},
     );
   };
-  const onPointerUp = () => {
-    setMarking(null);
-    if (!area || area.width < 3 || area.height < 3) return;
-    const item: AddedItem = { ...place('highlight', 0, 0), ...area, kind: 'highlight', color: HIGHLIGHT };
+  const onPointerMove = (event: PointerEvent) => {
+    if (corner.current) setArea(between(corner.current, pointOf(event)));
+  };
+  const stopMarking = () => {
+    corner.current = null;
+    setArea(null);
+  };
+  const onPointerUp = (event: PointerEvent) => {
+    if (!corner.current) return;
+    const drawn = between(corner.current, pointOf(event));
+    stopMarking();
+    if (drawn.width < 3 || drawn.height < 3) return;
+    const item: AddedItem = { ...place('highlight', 0, 0), ...drawn, kind: 'highlight', color: HIGHLIGHT };
     useEditor.getState().changeItems((all) => [...all, item]);
   };
 
@@ -141,9 +155,9 @@ export function PageView({ page, size, zoom, tool, onToolUsed, selected, onSelec
         style={{ width: size.width * zoom, height: size.height * zoom }}
         onPointerDown={onPointerDown}
         onClick={onClick}
-        onPointerMove={(event) => marking && setMarking({ ...marking, to: pointOf(event) })}
+        onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onPointerCancel={() => setMarking(null)}
+        onPointerCancel={stopMarking}
       >
         {near && <canvas ref={canvas} className="absolute inset-0 h-full w-full" />}
         {problem && (

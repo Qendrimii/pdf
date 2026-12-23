@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import type { PdfSession } from '../src/engine/session';
 import * as pdfs from '../src/engine/testing/pdfs';
 import { addPdf, download, expect, test, uniqueName } from './local';
@@ -169,6 +169,36 @@ test.describe('adding', () => {
     expect(texts((await download(page)).pdf)).not.toContain('Paid Ë');
   });
 
+  test('the end of a very quick drag is not lost', async ({ page }) => {
+    await addPdf(page, uniqueName('Quick'), pdfs.twoLayer());
+    /** Press, move and release before the page is drawn again. */
+    const drag = (target: Locator, by: number) =>
+      target.evaluate((element, by) => {
+        element.setPointerCapture = () => {}; // Only works for a real pointer.
+        const { left, top } = element.getBoundingClientRect();
+        for (const [type, moved] of [
+          ['pointerdown', 0],
+          ['pointermove', by / 2],
+          ['pointermove', by],
+          ['pointerup', by],
+        ] as const) {
+          const place = { clientX: left + 5 + moved, clientY: top + 5 + moved };
+          element.dispatchEvent(new PointerEvent(type, { ...place, bubbles: true, button: 0, pointerId: 1 }));
+        }
+      }, by);
+
+    await button(page, 'Highlight').click();
+    await drag(paper(page), 100);
+    const item = page.getByLabel('Highlight', { exact: true });
+    await expect(item).toHaveCount(1);
+    const drawn = (await item.boundingBox())!;
+    expect(drawn.width).toBeCloseTo(100, 0);
+
+    await drag(item, 40);
+    await expect.poll(async () => (await item.boundingBox())!.x - drawn.x).toBeCloseTo(40, 0);
+    await drag(page.getByLabel('Resize'), 60);
+    await expect.poll(async () => (await item.boundingBox())!.width).toBeCloseTo(160, 0);
+  });
   test('a picture, a signature and a highlight are all in the file', async ({ page }) => {
     await addPdf(page, uniqueName('Items'), pdfs.twoLayer());
     const empty = (await download(page)).pdf.render(0, 1);

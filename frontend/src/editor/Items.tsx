@@ -29,7 +29,8 @@ export function ItemView({
 }) {
   const [draft, setDraft] = useState<AddedItem | null>(null);
   const [typing, setTyping] = useState(false);
-  const gesture = useRef<{ from: Point; resize: boolean } | null>(null);
+  /** The result is kept here too: a quick release comes before the last move has been drawn. */
+  const gesture = useRef<{ from: Point; resize: boolean; result: AddedItem | null } | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const shown = draft ?? item;
 
@@ -43,7 +44,7 @@ export function ItemView({
     if (event.button !== 0) return;
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
-    gesture.current = { from: pointOf(event), resize };
+    gesture.current = { from: pointOf(event), resize, result: null };
     onSelect();
   };
   const move = (event: PointerEvent) => {
@@ -51,13 +52,14 @@ export function ItemView({
     const { from, resize } = gesture.current;
     const [x, y] = pointOf(event);
     const [dx, dy] = [x - from[0], y - from[1]];
-    setDraft(resize ? resized(item, dx, dy) : { ...item, x: item.x + dx, y: item.y + dy });
+    gesture.current.result = resize ? resized(item, dx, dy) : { ...item, x: item.x + dx, y: item.y + dy };
+    setDraft(gesture.current.result);
   };
   const end = () => {
-    const moved = gesture.current && !gesture.current.resize;
+    const { resize, result } = gesture.current ?? {};
     gesture.current = null;
-    if (draft) {
-      const placed = moved ? dropped(draft, box.current!.offsetParent!, zoom) : draft;
+    if (result) {
+      const placed = resize ? result : dropped(result, box.current!.offsetParent!, zoom);
       useEditor.getState().changeItems((items) => items.map((i) => (i.id === item.id ? placed : i)));
     }
     setDraft(null);
