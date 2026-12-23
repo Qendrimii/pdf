@@ -1,46 +1,23 @@
 # Dependencies
 node_modules/
-.pnpm-store/
+vendor/
 
-# Build outputs
+# Builds
 dist/
 dist-public/
-build/
-
-# Environment files
-.env
-.env.local
-.env.*.local
-
-# IDE
-.idea/
-.vscode/
-*.swp
-*.swo
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Logs
-logs/
-*.log
-npm-debug.log*
-
-# Temporary files
-temp/
-uploads/
-*.tmp
-
-# Test coverage
-coverage/
-
-# TypeScript cache
 *.tsbuildinfo
 
-# The old backend survives only as compiled output
-!backend-old/dist/
+# Settings and secrets
+.env
+.env.*
 
-# Working notes and local tool settings
-.superpowers/
+# Logs and caches
+*.log
+.phpunit.result.cache
+
+# Editors, tools and systems
 .claude/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
