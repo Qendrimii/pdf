@@ -1,11 +1,19 @@
 // Method A: changes the words inside the instruction that draws them, and nothing else.
 import type { PDFDocument, PDFObject } from 'mupdf';
-import * as mupdf from 'mupdf';
-import { addStandardFont, closestStandardFont, inspectFont, toHex, type FontInfo } from './fonts';
+import {
+  addStandardFont,
+  closestStandardFont,
+  inspectFont,
+  letters,
+  standardFont,
+  toHex,
+  type FontInfo,
+} from './fonts';
 import { shownParts, type Container, type Glyph, type Show } from './glyphs';
+import { along, areaOf, directionOf, lineEnd, runsOffPage } from './lineGeometry';
 import { forgetPages, readPage, type LineChar, type LineWithGlyphs, type ReadPage } from './lines';
 import { addEdit, writeEdits, type Edits } from './ownership';
-import type { EditRequest, Point, Rect } from './types';
+import type { EditRequest, Rect } from './types';
 
 export interface EditPreview {
   /** Typed letters the line's own font doesn't have. */
@@ -73,67 +81,8 @@ function lineOf(page: ReadPage, request: EditRequest): LineWithGlyphs {
   return line;
 }
 
-export const letters = (text: string) => [...text.normalize('NFC').replace(/\s/g, ' ')];
 const unique = (list: string[]) => [...new Set(list)];
 const TYPED_GAP = 250; // Width of a space in a font that has none, in thousandths of its size.
-
-const standardFonts = new Map<string, FontInfo>();
-/** What a standard font can do, without adding it to any document. */
-export function standardFont(name: string): FontInfo {
-  let info = standardFonts.get(name);
-  if (!info) {
-    const lab = new mupdf.PDFDocument();
-    standardFonts.set(name, (info = inspectFont(lab.addFont(new mupdf.Font(name)), [])));
-  }
-  return info;
-}
-
-// ---- Positions along the line. 0 is where the line's first letter starts. ----
-
-export function directionOf(line: LineWithGlyphs): Point {
-  const angle = (line.angle * Math.PI) / 180;
-  return [Math.cos(angle), Math.sin(angle)];
-}
-
-function along(line: LineWithGlyphs, [x, y]: Point): number {
-  const [dx, dy] = directionOf(line);
-  return (x - line.origin[0]) * dx + (y - line.origin[1]) * dy;
-}
-
-export const lineEnd = (line: LineWithGlyphs) => {
-  const { quad } = line.chars.at(-1)!;
-  return along(line, [quad[2], quad[3]]);
-};
-
-/** The box around the line if it ran from `start` to `end`, with room for overhanging letters. */
-export function areaOf(line: LineWithGlyphs, start: number, end: number): Rect {
-  const [dx, dy] = directionOf(line);
-  const across = line.chars.flatMap(({ quad: q }) =>
-    [[q[0], q[1]], [q[4], q[5]]].map(([x, y]) => (y - line.origin[1]) * dx - (x - line.origin[0]) * dy),
-  );
-  const room = 1 + 0.15 * line.size;
-  const corners = [start - room, end + room].flatMap((a) =>
-    [Math.min(...across) - room, Math.max(...across) + room].map((c) => [
-      line.origin[0] + a * dx - c * dy,
-      line.origin[1] + a * dy + c * dx,
-    ]),
-  );
-  const xs = corners.map((c) => c[0]);
-  const ys = corners.map((c) => c[1]);
-  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-}
-
-function runsOffPage(doc: PDFDocument, page: number, line: LineWithGlyphs, start: number, end: number): boolean {
-  const [x0, y0, x1, y1] = doc.loadPage(page).getBounds();
-  const [dx, dy] = directionOf(line);
-  const outside = (a: number) => {
-    const [x, y] = [line.origin[0] + a * dx, line.origin[1] + a * dy];
-    return x < x0 || x > x1 || y < y0 || y > y1;
-  };
-  return (start < -0.01 && outside(start)) || (end > lineEnd(line) + 0.01 && outside(end));
-}
-
-// ---- The plan ----
 
 interface Plan {
   missing: string[];
@@ -173,7 +122,8 @@ function makePlan(doc: PDFDocument, page: ReadPage, line: LineWithGlyphs, { text
   const emOf = (glyph: Glyph) => {
     const [a, b] = glyph.matrix;
     const em = Math.hypot(a, b);
-    if (!em || Math.abs(a / em - dx) > 0.01 || Math.abs(b / em - dy) > 0.01) throw new Unsupported('This line changes direction.');
+    if (!em || Math.abs(a / em - dx) > 0.01 || Math.abs(b / em - dy) > 0.01)
+      throw new Unsupported('This line changes direction.');
     return em;
   };
   const positionOf = (glyph: Glyph) => along(line, [glyph.matrix[4], glyph.matrix[5]]);
@@ -198,7 +148,8 @@ function makePlan(doc: PDFDocument, page: ReadPage, line: LineWithGlyphs, { text
   wanted = wanted.slice(first, wantedEnd);
 
   const glyphIn = (list: LineChar[]) => list.find((c) => c.glyph)?.glyph ?? null;
-  let host = glyphIn(chars.slice(first, last)) ?? glyphIn(chars.slice(0, first).reverse()) ?? glyphIn(chars.slice(last));
+  let host =
+    glyphIn(chars.slice(first, last)) ?? glyphIn(chars.slice(0, first).reverse()) ?? glyphIn(chars.slice(last));
   if (!host) throw new Unsupported('This line has no text of its own.');
 
   const encode = (font: FontInfo): (NewLetter | null)[] =>
@@ -225,7 +176,8 @@ function makePlan(doc: PDFDocument, page: ReadPage, line: LineWithGlyphs, { text
 
   const kept = { before: chars.slice(0, first), after: chars.slice(last) };
   const removed = chars.slice(first, last);
-  const endOf = (char: LineChar) => (char.glyph ? positionOf(char.glyph) + advanceOf(char.glyph) : along(line, char.origin));
+  const endOf = (char: LineChar) =>
+    char.glyph ? positionOf(char.glyph) + advanceOf(char.glyph) : along(line, char.origin);
   const nextStart = kept.after.length ? along(line, kept.after[0].origin) : null;
   const oldEnd = nextStart ?? (removed.length ? endOf(removed.at(-1)!) : endOf(kept.before.at(-1)!));
   const oldStart = removed.length ? along(line, removed[0].origin) : oldEnd;
@@ -258,7 +210,7 @@ function makePlan(doc: PDFDocument, page: ReadPage, line: LineWithGlyphs, { text
       for (const show of touched) {
         const text = rewriteShow(show, byShow.get(show)!, show === host.show ? insertAt : -1);
         addEdit(edits, show.container, { start: show.op.start, end: show.op.end, text });
-        removeHiddenCopies(show, edits);
+        removeActualText(show, edits);
       }
       return edits;
 
@@ -270,7 +222,8 @@ function makePlan(doc: PDFDocument, page: ReadPage, line: LineWithGlyphs, { text
         glyphs.forEach((glyph, i) => {
           if (i === 0) return;
           const expected = positionOf(glyphs[i - 1]) + advanceOf(glyphs[i - 1]) - (gaps[i] * em) / 1000;
-          if (Math.abs(expected - positionOf(glyph)) > 0.005 * em + 0.002) throw new Unsupported('The spacing of this line could not be followed.');
+          if (Math.abs(expected - positionOf(glyph)) > 0.005 * em + 0.002)
+            throw new Unsupported('The spacing of this line could not be followed.');
         });
         let pen = positionOf(glyphs[0]) + (gaps[0] * em) / 1000;
         const penAfter = positionOf(glyphs.at(-1)!) + advanceOf(glyphs.at(-1)!) - (gaps[glyphs.length] * em) / 1000;
@@ -355,7 +308,7 @@ function lineStart({ op, wordSpace, charSpace }: Show): string[] {
 }
 
 /** Tagged PDFs can repeat the words in a hidden copy, which must not keep the old ones. */
-function removeHiddenCopies(show: Show, edits: Edits) {
+function removeActualText(show: Show, edits: Edits) {
   let marks = show.marks;
   for (let box: Container | null = show.container; box; marks = box.marks, box = box.parent) {
     for (const mark of marks) {
@@ -363,7 +316,8 @@ function removeHiddenCopies(show: Show, edits: Edits) {
       if (properties?.type === 'dict') {
         const { items } = properties;
         const key = items.findIndex((item, i) => i % 2 === 0 && item.type === 'name' && item.value === 'ActualText');
-        if (key >= 0 && items[key + 1]) addEdit(edits, box, { start: items[key].start, end: items[key + 1].end, text: '' });
+        if (key >= 0 && items[key + 1])
+          addEdit(edits, box, { start: items[key].start, end: items[key + 1].end, text: '' });
       } else if (properties?.type === 'name') {
         const named = box.resources.get('Properties', properties.value);
         if (named.isDictionary()) named.delete('ActualText');

@@ -16,7 +16,17 @@ const textStyle = (item: { size: number; font: StandardFont; color: string }, zo
 const names = { text: 'Added text', image: 'Added picture', highlight: 'Highlight' };
 const SMALLEST = 6;
 
-export function ItemView({ item, zoom, selected, onSelect }: { item: AddedItem; zoom: number; selected: boolean; onSelect: () => void }) {
+export function ItemView({
+  item,
+  zoom,
+  selected,
+  onSelect,
+}: {
+  item: AddedItem;
+  zoom: number;
+  selected: boolean;
+  onSelect: () => void;
+}) {
   const [draft, setDraft] = useState<AddedItem | null>(null);
   const [typing, setTyping] = useState(false);
   const gesture = useRef<{ from: Point; resize: boolean } | null>(null);
@@ -52,7 +62,12 @@ export function ItemView({ item, zoom, selected, onSelect }: { item: AddedItem; 
     }
     setDraft(null);
   };
-  const drag = (resize: boolean) => ({ onPointerDown: start(resize), onPointerMove: move, onPointerUp: end, onPointerCancel: end });
+  const drag = (resize: boolean) => ({
+    onPointerDown: start(resize),
+    onPointerMove: move,
+    onPointerUp: end,
+    onPointerCancel: end,
+  });
 
   if (typing && item.kind === 'text') return <TextTyping item={item} zoom={zoom} onDone={() => setTyping(false)} />;
   return (
@@ -65,7 +80,7 @@ export function ItemView({ item, zoom, selected, onSelect }: { item: AddedItem; 
       onFocus={onSelect}
       onDoubleClick={() => setTyping(true)}
       {...drag(false)}
-      className={`absolute z-10 cursor-move touch-none select-none ${selected ? 'outline-2 outline-brand-500' : 'hover:outline-1 hover:outline-brand-300'}`}
+      className={`absolute z-10 cursor-move touch-none select-none ${selected ? 'outline-2 outline-brand-500' : 'hover:outline-1 hover:outline-brand-200'}`}
       style={{
         left: shown.x * zoom,
         top: shown.y * zoom,
@@ -101,7 +116,12 @@ function dropped(item: AddedItem, from: Element, zoom: number): AddedItem {
   for (const paper of document.querySelectorAll<HTMLElement>('[data-paper]')) {
     const { left, top, right, bottom } = paper.getBoundingClientRect();
     if (x < left || x > right || y < top || y > bottom) continue;
-    return { ...item, page: Number(paper.dataset.paper), x: item.x + (start.left - left) / zoom, y: item.y + (start.top - top) / zoom };
+    return {
+      ...item,
+      page: Number(paper.dataset.paper),
+      x: item.x + (start.left - left) / zoom,
+      y: item.y + (start.top - top) / zoom,
+    };
   }
   return item;
 }

@@ -74,7 +74,10 @@ function replace(doc: PDFDocument, object: PDFObject, { jpeg, width, height, gra
 }
 
 function scaled(pixmap: mupdf.Pixmap, scale: number, colors: mupdf.ColorSpace): mupdf.Pixmap {
-  const [width, height] = [Math.max(1, Math.round(pixmap.getWidth() * scale)), Math.max(1, Math.round(pixmap.getHeight() * scale))];
+  const [width, height] = [
+    Math.max(1, Math.round(pixmap.getWidth() * scale)),
+    Math.max(1, Math.round(pixmap.getHeight() * scale)),
+  ];
   const small = new mupdf.Pixmap(colors, [0, 0, width, height], false);
   small.clear(255);
   tidily((use) => {

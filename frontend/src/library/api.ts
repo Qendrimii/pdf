@@ -25,14 +25,20 @@ async function call(path: string, method = 'GET', body?: object | Uint8Array): P
   try {
     response = await fetch(`/api/${path}`, {
       method,
-      headers: { Accept: 'application/json', ...(body && { 'Content-Type': raw ? 'application/octet-stream' : 'application/json' }) },
+      headers: {
+        Accept: 'application/json',
+        ...(body && { 'Content-Type': raw ? 'application/octet-stream' : 'application/json' }),
+      },
       body: raw ? (body as Uint8Array<ArrayBuffer>) : body && JSON.stringify(body),
     });
   } catch {
     throw new Error(NOT_RUNNING);
   }
   if (response.ok) return response;
-  const message = await response.json().then((answer) => answer.message as string, () => '');
+  const message = await response.json().then(
+    (answer) => answer.message as string,
+    () => '',
+  );
   if (message && response.status < 500) throw new Error(message);
   // The dev server answers with an empty error page when it can't reach the library.
   throw new Error(message ? 'The library could not do that. Nothing was changed.' : NOT_RUNNING);
@@ -52,7 +58,8 @@ export const library = {
   add: async (name: string, bytes: Uint8Array, pageCount: number | null): Promise<LibraryDocument> =>
     (await call('documents', 'POST', { uploadId: await send(bytes), name, pageCount })).json(),
 
-  rename: async (id: string, name: string): Promise<LibraryDocument> => (await call(`documents/${id}`, 'PATCH', { name })).json(),
+  rename: async (id: string, name: string): Promise<LibraryDocument> =>
+    (await call(`documents/${id}`, 'PATCH', { name })).json(),
 
   remove: async (id: string): Promise<void> => void (await call(`documents/${id}`, 'DELETE')),
 

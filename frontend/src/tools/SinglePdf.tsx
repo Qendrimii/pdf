@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
-import { PasswordDialog } from '../components/common/PasswordDialog';
+import { PasswordDialog } from '../components/PasswordDialog';
 import { NOT_ALLOWED } from '../engine/messages';
 import { PDFS } from './accept';
 import { Chooser } from './Chooser';

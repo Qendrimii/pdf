@@ -15,11 +15,19 @@ function stopHalfway(doc: PDFDocument): never {
 }
 vi.mock('./editText', async (original) => {
   const real = await original<typeof EditText>();
-  return { ...real, editText: (...args: Parameters<typeof real.editText>) => (broken.exact ? stopHalfway(args[0]) : real.editText(...args)) };
+  return {
+    ...real,
+    editText: (...args: Parameters<typeof real.editText>) =>
+      broken.exact ? stopHalfway(args[0]) : real.editText(...args),
+  };
 });
 vi.mock('./redrawText', async (original) => {
   const real = await original<typeof RedrawText>();
-  return { ...real, redrawText: (...args: Parameters<typeof real.redrawText>) => (broken.redraw ? stopHalfway(args[0]) : real.redrawText(...args)) };
+  return {
+    ...real,
+    redrawText: (...args: Parameters<typeof real.redrawText>) =>
+      broken.redraw ? stopHalfway(args[0]) : real.redrawText(...args),
+  };
 });
 
 function attempt() {

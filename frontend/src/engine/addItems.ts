@@ -2,8 +2,7 @@
 import * as mupdf from 'mupdf';
 import type { PDFDocument } from 'mupdf';
 import { drawOnPage, fillColor, numbers } from './drawOnPage';
-import { letters, standardFont } from './editText';
-import { toHex } from './fonts';
+import { letters, standardFont, toHex } from './fonts';
 import { forgetPages } from './lines';
 import { BASELINE, LINE_HEIGHT, type AddedItem, type StandardFont } from './types';
 

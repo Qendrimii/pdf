@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { drawPicture } from '../editor/look';
 import type { Pdf } from '../engine/client';
+import { drawPicture } from '../utils/pictures';
 import { useNear } from '../utils/useNear';
 
 const SIDE = 152;

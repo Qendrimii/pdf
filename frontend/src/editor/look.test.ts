@@ -4,7 +4,14 @@ import type { AddedItem } from '../engine/types';
 
 const page = { width: 600, height: 800 };
 const picture = (x: number, y: number, width: number, height: number): AddedItem => ({
-  id: 'a', page: 0, kind: 'image', data: new Uint8Array(), x, y, width, height,
+  id: 'a',
+  page: 0,
+  kind: 'image',
+  data: new Uint8Array(),
+  x,
+  y,
+  width,
+  height,
 });
 
 test('an item that fits is left exactly as it is', () => {
@@ -21,8 +28,29 @@ test.each([
 });
 
 test('a highlight is trimmed to the page, and long text starts at its left edge', () => {
-  const highlight: AddedItem = { id: 'h', page: 0, kind: 'highlight', color: '#ffee00', x: 0, y: 10, width: 700, height: 20 };
+  const highlight: AddedItem = {
+    id: 'h',
+    page: 0,
+    kind: 'highlight',
+    color: '#ffee00',
+    x: 0,
+    y: 10,
+    width: 700,
+    height: 20,
+  };
   expect(fitOnPage(highlight, page)).toMatchObject({ width: 600, height: 20 });
-  const text: AddedItem = { id: 't', page: 0, kind: 'text', text: 'x', size: 12, color: '#000000', font: 'Helvetica', x: 300, y: 10, width: 700, height: 15 };
+  const text: AddedItem = {
+    id: 't',
+    page: 0,
+    kind: 'text',
+    text: 'x',
+    size: 12,
+    color: '#000000',
+    font: 'Helvetica',
+    x: 300,
+    y: 10,
+    width: 700,
+    height: 15,
+  };
   expect(fitOnPage(text, page)).toMatchObject({ x: 0, width: 700, size: 12 });
 });

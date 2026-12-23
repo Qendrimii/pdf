@@ -2,15 +2,16 @@ import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type R
 import toast from 'react-hot-toast';
 import type { AddedItem, Point, TextLine } from '../engine/types';
 import type { NotText } from '../engine/whatIsAt';
+import { drawPicture } from '../utils/pictures';
 import { useNear } from '../utils/useNear';
 import { ItemView, TextTyping } from './Items';
 import { LineEditor } from './LineEditor';
 import { newId } from '../utils/newId';
-import { drawPicture, type AddedText } from './look';
+import type { AddedText } from './look';
 import { useEditor } from './store';
 
 export type Tool = 'edit' | 'text' | 'highlight';
-export const HIGHLIGHT = '#ffee00';
+const HIGHLIGHT = '#ffee00';
 
 const REASONS: Record<NotText, string> = {
   field: "This is a form field. It can't be filled in here, but you can add text on top.",
@@ -78,7 +79,15 @@ export function PageView({ page, size, zoom, tool, onToolUsed, selected, onSelec
     const { left, top } = box.current!.getBoundingClientRect();
     return [(event.clientX - left) / zoom, (event.clientY - top) / zoom];
   };
-  const place = (kind: 'text' | 'highlight', x: number, y: number) => ({ id: newId(), page, x, y, width: 0, height: 0, kind });
+  const place = (kind: 'text' | 'highlight', x: number, y: number) => ({
+    id: newId(),
+    page,
+    x,
+    y,
+    width: 0,
+    height: 0,
+    kind,
+  });
 
   const onPointerDown = (event: PointerEvent) => {
     // A click that only finishes something else asks for nothing.
@@ -121,7 +130,9 @@ export function PageView({ page, size, zoom, tool, onToolUsed, selected, onSelec
   return (
     <section aria-label={`Page ${page + 1}`} data-page={page} className="mx-auto w-fit py-3">
       {near && content.picture && (
-        <p className="mb-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">This page is a picture, so there is no text to edit.</p>
+        <p className="mb-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          This page is a picture, so there is no text to edit.
+        </p>
       )}
       <div
         ref={box}
@@ -135,7 +146,9 @@ export function PageView({ page, size, zoom, tool, onToolUsed, selected, onSelec
         onPointerCancel={() => setMarking(null)}
       >
         {near && <canvas ref={canvas} className="absolute inset-0 h-full w-full" />}
-        {problem && <p className="absolute inset-0 grid place-items-center text-sm text-red-700">This page could not be drawn.</p>}
+        {problem && (
+          <p className="absolute inset-0 grid place-items-center text-sm text-red-700">This page could not be drawn.</p>
+        )}
         {near &&
           canEdit &&
           tool === 'edit' &&
@@ -156,12 +169,24 @@ export function PageView({ page, size, zoom, tool, onToolUsed, selected, onSelec
         {items
           .filter((item) => item.page === page)
           .map((item) => (
-            <ItemView key={item.id} item={item} zoom={zoom} selected={selected === item.id} onSelect={() => onSelect(item.id)} />
+            <ItemView
+              key={item.id}
+              item={item}
+              zoom={zoom}
+              selected={selected === item.id}
+              onSelect={() => onSelect(item.id)}
+            />
           ))}
         {area && (
           <div
             className="absolute mix-blend-multiply"
-            style={{ left: area.x * zoom, top: area.y * zoom, width: area.width * zoom, height: area.height * zoom, backgroundColor: HIGHLIGHT }}
+            style={{
+              left: area.x * zoom,
+              top: area.y * zoom,
+              width: area.width * zoom,
+              height: area.height * zoom,
+              backgroundColor: HIGHLIGHT,
+            }}
           />
         )}
         {newText && <TextTyping key={newText.id} item={newText} zoom={zoom} onDone={() => setNewText(null)} />}
@@ -179,13 +204,29 @@ export function PageView({ page, size, zoom, tool, onToolUsed, selected, onSelec
   );
 }
 
-export function Thumbnail({ page, size, current, onChoose }: { page: number; size: Props['size']; current: boolean; onChoose: () => void }) {
+export function Thumbnail({
+  page,
+  size,
+  current,
+  onChoose,
+}: {
+  page: number;
+  size: Props['size'];
+  current: boolean;
+  onChoose: () => void;
+}) {
   const box = useRef<HTMLButtonElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const width = 88;
   usePicture(canvas, page, (width / size.width) * window.devicePixelRatio, useNear(box));
   return (
-    <button ref={box} aria-label={`Go to page ${page + 1}`} aria-current={current} onClick={onChoose} className="block text-center text-xs text-gray-500">
+    <button
+      ref={box}
+      aria-label={`Go to page ${page + 1}`}
+      aria-current={current}
+      onClick={onChoose}
+      className="block text-center text-xs text-gray-500"
+    >
       <canvas
         ref={canvas}
         className={`bg-white shadow-sm ${current ? 'outline-2 outline-brand-500' : ''}`}

@@ -12,15 +12,13 @@ import { removeHiddenCopies } from './hiddenCopies';
 import { forgetPages, readLines, readPage } from './lines';
 import { redrawText } from './redrawText';
 import { NOT_ALLOWED } from './messages';
-import { bytesOf } from './objects';
+import { bytesOf, SMALLEST } from './objects';
 import { pictureOf, shrink, withoutPassword, withPassword, type PictureFormat } from './tools';
 import type { AddedItem, EditRequest, Point, StandardFont, TextLine } from './types';
 import { whatIsAt, type NotText } from './whatIsAt';
 
 export type OpenResult =
-  | { status: 'open'; session: PdfSession }
-  | { status: 'password'; wrong: boolean }
-  | { status: 'invalid' };
+  { status: 'open'; session: PdfSession } | { status: 'password'; wrong: boolean } | { status: 'invalid' };
 
 export interface PdfInfo {
   pages: { width: number; height: number }[];
@@ -119,7 +117,9 @@ export class PdfSession {
       const result = editText(this.doc, request);
       if (!result.ok) return null;
       const now = look();
-      return now.othersKept && now.reads !== 'wrong' && changedPixels(before, now.after, [result.area]) === 0 ? now : null;
+      return now.othersKept && now.reads !== 'wrong' && changedPixels(before, now.after, [result.area]) === 0
+        ? now
+        : null;
     });
     if (exact) {
       if (invisible(exact.after) && old !== request.text) {
@@ -132,7 +132,9 @@ export class PdfSession {
     this.reopen();
 
     // Redrawing would make invisible words visible, so see first whether taking them out changes anything.
-    const removed = this.attempt(() => redrawText(this.doc, { ...request, text: '' }).ok && this.render(request.page, 2));
+    const removed = this.attempt(
+      () => redrawText(this.doc, { ...request, text: '' }).ok && this.render(request.page, 2),
+    );
     this.reopen();
     if (removed && invisible(removed)) return { status: 'failed', reason: INVISIBLE };
 
@@ -201,7 +203,7 @@ export class PdfSession {
   export(items: AddedItem[]): Uint8Array {
     const doc = this.openCurrent();
     if (items.length) addItems(doc, items);
-    const bytes = bytesOf(doc, 'garbage=4,compress');
+    const bytes = bytesOf(doc, SMALLEST);
     doc.destroy();
     return bytes;
   }

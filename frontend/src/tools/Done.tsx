@@ -2,15 +2,23 @@ import { Download } from 'lucide-react';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
-import { Button } from '../components/common/Button';
-import { CARRIED } from '../components/common/useLeaveQuestion';
+import { Button } from '../components/Button';
+import { CARRIED } from '../components/useLeaveQuestion';
 import { addForEditing } from '../library/files';
 import { fileSize } from '../library/format';
+import { messageOf } from '../utils/messageOf';
 import { sendTo } from './handoff';
 import { TOOLS, type Tool } from './list';
 import type { Result } from './result';
 
-const NEXT: Tool[] = [TOOLS.split, TOOLS.arrange, TOOLS.compress, TOOLS.pdfToPictures, TOOLS.addPassword, TOOLS.removePassword];
+const NEXT: Tool[] = [
+  TOOLS.split,
+  TOOLS.arrange,
+  TOOLS.compress,
+  TOOLS.pdfToPictures,
+  TOOLS.addPassword,
+  TOOLS.removePassword,
+];
 
 interface Props {
   tool: Tool;
@@ -30,14 +38,16 @@ export function Done({ tool, result, onDownload, onBack, onAgain }: Props) {
   const { name, bytes, url, note, password, downloaded } = result;
   const isPdf = name.endsWith('.pdf');
   const file = () => new File([bytes as Uint8Array<ArrayBuffer>], name, { type: 'application/pdf' });
-  const next = NEXT.filter((t) => t !== tool && t !== (password === undefined ? TOOLS.removePassword : TOOLS.addPassword));
+  const next = NEXT.filter(
+    (t) => t !== tool && t !== (password === undefined ? TOOLS.removePassword : TOOLS.addPassword),
+  );
 
   const edit = async () => {
     setOpening(true);
     try {
       navigate(await addForEditing(file()), { state: { ...CARRIED, unsaved: !downloaded } });
     } catch (error) {
-      toast.error((error as Error).message);
+      toast.error(messageOf(error));
       setOpening(false);
     }
   };
@@ -50,7 +60,12 @@ export function Done({ tool, result, onDownload, onBack, onAgain }: Props) {
       </p>
       {note && <p className="mt-1 text-gray-700">{note}</p>}
       <div className="mt-6 flex flex-wrap gap-3">
-        <a href={url} download={name} onClick={onDownload} className="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-6 py-3 font-medium text-white hover:bg-brand-700">
+        <a
+          href={url}
+          download={name}
+          onClick={onDownload}
+          className="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-6 py-3 font-medium text-white hover:bg-brand-700"
+        >
           <Download className="h-5 w-5" /> Download
         </a>
         {isPdf && (
@@ -65,7 +80,10 @@ export function Done({ tool, result, onDownload, onBack, onAgain }: Props) {
           <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
             {next.map((t) => (
               <li key={t.path}>
-                <button onClick={() => sendTo(navigate, t.path, { files: [file()], password, unsaved: !downloaded })} className="text-brand-600 underline underline-offset-4 hover:text-brand-900">
+                <button
+                  onClick={() => sendTo(navigate, t.path, { files: [file()], password, unsaved: !downloaded })}
+                  className="text-brand-600 underline underline-offset-4 hover:text-brand-900"
+                >
                   {t.name}
                 </button>
               </li>

@@ -10,6 +10,7 @@ import type { AddedItem, EditRequest, Keep, StandardFont, TextLine } from '../en
 import { library, type LibraryDocument } from '../library/api';
 import { files } from '../library/files';
 import { IS_PUBLIC } from '../mode';
+import { messageOf } from '../utils/messageOf';
 import { fitOnPage, type AddedText } from './look';
 import { addText, changeItems, clean, isDirty, pageOf, redone, undone, type History } from './history';
 
@@ -21,6 +22,13 @@ export interface LineChange {
   keep: Keep;
   /** Applied before the owner could be told about a change of font. */
   unseen?: boolean;
+}
+
+/** An edit that would also change other things on the page, waiting for a yes or no. */
+export interface OtherChanges {
+  change: LineChange;
+  before: Picture;
+  after: Picture;
 }
 
 interface EditorState {
@@ -37,7 +45,7 @@ interface EditorState {
   /** Text typed on screen, or on its way to the engine, that isn't in the history yet. */
   typing: boolean;
   pending: number;
-  question: { change: LineChange; before: Picture; after: Picture } | null;
+  question: OtherChanges | null;
   also: { page: number; places: Place[] } | null;
   goTo: { page: number; onlyIfHidden: boolean } | null;
   working: 'Saving…' | 'Preparing the file…' | null;
@@ -57,7 +65,8 @@ interface EditorState {
   download(): Promise<void>;
 }
 
-export const isUnsaved = (s: EditorState) => (isDirty(s.history) && s.history !== s.downloaded) || s.typing || s.pending > 0;
+export const isUnsaved = (s: EditorState) =>
+  (isDirty(s.history) && s.history !== s.downloaded) || s.typing || s.pending > 0;
 
 const empty = () => ({
   document: null,
@@ -74,7 +83,6 @@ const empty = () => ({
   goTo: null,
   working: null,
 });
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export const useEditor = create<EditorState>()((set, get) => {
   let file: Uint8Array = new Uint8Array();
@@ -127,7 +135,11 @@ export const useEditor = create<EditorState>()((set, get) => {
       try {
         const document = (await files.list()).find((d) => d.id === id);
         if (!document) {
-          throw new Error(IS_PUBLIC ? 'This PDF is not open any more, because files are never kept. Choose it again.' : 'This document is not in the library any more.');
+          throw new Error(
+            IS_PUBLIC
+              ? 'This PDF is not open any more, because files are never kept. Choose it again.'
+              : 'This document is not in the library any more.',
+          );
         }
         const bytes = await files.file(id, document.latest.number);
         if (mine !== visit) return;
@@ -182,9 +194,12 @@ export const useEditor = create<EditorState>()((set, get) => {
             set({ question: { change, before: result.before, after: result.after } });
             return null;
           }
-          if (change.unseen && result.font) toast(`Its own font can't write the new text, so that line now uses ${result.font}.`);
+          if (change.unseen && result.font)
+            toast(`Its own font can't write the new text, so that line now uses ${result.font}.`);
           if (result.cut) {
-            toast("Part of the new text can't be seen: it runs past the edge of the page, or of the box it is in.", { duration: 8000 });
+            toast("Part of the new text can't be seen: it runs past the edge of the page, or of the box it is in.", {
+              duration: 8000,
+            });
           }
           const steps = await pdf.undoSteps();
           const { page } = change;
@@ -209,9 +224,13 @@ export const useEditor = create<EditorState>()((set, get) => {
       const { working, pdf, history } = get();
       if (working || !pdf) return;
       const pages = pdf.info.pages;
-      const items = change(history.items).map((item) => (history.items.includes(item) ? item : fitOnPage(item, pages[item.page])));
+      const items = change(history.items).map((item) =>
+        history.items.includes(item) ? item : fitOnPage(item, pages[item.page]),
+      );
       if (items.some((item) => !history.items.includes(item) && item.width > pages[item.page].width)) {
-        toast('This text is wider than the page. What sticks out will not be in the file, so put it on more lines.', { duration: 8000 });
+        toast('This text is wider than the page. What sticks out will not be in the file, so put it on more lines.', {
+          duration: 8000,
+        });
       }
       set({ history: changeItems(history, items) });
     },
@@ -221,7 +240,9 @@ export const useEditor = create<EditorState>()((set, get) => {
         if (!(await canWrite(item.font, item.text))) return false;
         get().changeItems((items) => {
           if (!item.text.trim()) return items.filter((i) => i.id !== item.id);
-          return items.some((i) => i.id === item.id) ? items.map((i) => (i.id === item.id ? item : i)) : [...items, item];
+          return items.some((i) => i.id === item.id)
+            ? items.map((i) => (i.id === item.id ? item : i))
+            : [...items, item];
         });
         return true;
       }),
@@ -265,7 +286,10 @@ export const useEditor = create<EditorState>()((set, get) => {
         set({ working: 'Preparing the file…' });
         try {
           const bytes = await pdf.export(history.items);
-          saveAs(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }), `${document.name} (edited).pdf`);
+          saveAs(
+            new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }),
+            `${document.name} (edited).pdf`,
+          );
           if (IS_PUBLIC) set({ downloaded: history });
         } catch (error) {
           toast.error(`The file could not be made. ${messageOf(error)}`);

@@ -1,7 +1,10 @@
 /** Reads "1-3, 7" or "8-" as page indexes, in order. Null if it can't be understood or a page doesn't exist. */
 export function pagesIn(typed: string, count: number): number[] | null {
   const pages = new Set<number>();
-  for (const part of typed.split(',').map((p) => p.trim()).filter(Boolean)) {
+  for (const part of typed
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean)) {
     const match = /^(\d+)(?:\s*([-–])\s*(\d*))?$/.exec(part);
     if (!match) return null;
     const first = Number(match[1]);

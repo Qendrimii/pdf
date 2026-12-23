@@ -11,6 +11,8 @@
     "dev:web": "npm --prefix frontend run dev",
     "dev:public": "npm --prefix frontend run dev:public",
     "build:public": "npm --prefix frontend run build:public",
+    "lint": "npm --prefix frontend run lint && node scripts/php.mjs vendor/bin/pint --test",
+    "format": "npm --prefix frontend run format && node scripts/php.mjs vendor/bin/pint",
     "test": "concurrently --group --names api,web \"npm run test:api\" \"npm run test:web\"",
     "test:api": "node scripts/php.mjs vendor/bin/phpunit --no-progress",
     "test:web": "npm --prefix frontend test",

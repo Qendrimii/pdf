@@ -27,14 +27,25 @@ function besideInstructions(doc: PDFDocument, page: number, isOld: (copy: string
       const { items } = properties;
       for (let i = 0; i + 1 < items.length; i += 2) {
         const [key, value] = [items[i], items[i + 1]];
-        if (key.type !== 'name' || !COPIES.includes(key.value) || value.type !== 'string' || !isOld(decode(value.bytes))) continue;
+        if (
+          key.type !== 'name' ||
+          !COPIES.includes(key.value) ||
+          value.type !== 'string' ||
+          !isOld(decode(value.bytes))
+        )
+          continue;
         addEdit(edits, box, { start: key.start, end: value.end, text: '' });
       }
     } else if (properties?.type === 'name') {
       removeFrom(box.resources.get('Properties', properties.value), isOld);
     }
   };
-  walkInstructions(pageContainer(doc, page), () => {}, undefined, (box, mark) => check(box, mark.args[1]));
+  walkInstructions(
+    pageContainer(doc, page),
+    () => {},
+    undefined,
+    (box, mark) => check(box, mark.args[1]),
+  );
   if (edits.size) writeEdits(doc, page, edits);
 }
 

@@ -2,6 +2,9 @@
 import * as mupdf from 'mupdf';
 import type { PDFDocument, PDFObject } from 'mupdf';
 
+/** For `bytesOf`: written from scratch, so nothing that is no longer used stays inside. */
+export const SMALLEST = 'garbage=4,compress';
+
 /** The document as a file. The engine's memory is limited, so its own copy goes at once. */
 export function bytesOf(doc: PDFDocument, options: string): Uint8Array {
   const buffer = doc.saveToBuffer(options);

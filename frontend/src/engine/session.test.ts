@@ -19,7 +19,15 @@ function edit(session: PdfSession, from: string, text: string, { page = 0, accep
 describe('opening', () => {
   test('a normal document', () => {
     const info = open(pdfs.twoLayer()).info();
-    expect(info).toEqual({ pages: [{ width: 595, height: 842 }, { width: 595, height: 842 }], canEdit: true, signed: false, attached: false });
+    expect(info).toEqual({
+      pages: [
+        { width: 595, height: 842 },
+        { width: 595, height: 842 },
+      ],
+      canEdit: true,
+      signed: false,
+      attached: false,
+    });
   });
   test('a file that is not a PDF', () => {
     expect(PdfSession.open(new TextEncoder().encode('hello')).status).toBe('invalid');
@@ -61,7 +69,11 @@ describe('editing', () => {
   });
 
   test('a changed font is named', () => {
-    expect(edit(open(pdfs.twoLayer()), 'Enrollment:', 'Regjistrimi:')).toEqual({ status: 'done', method: 'exact', font: 'Times-Roman' });
+    expect(edit(open(pdfs.twoLayer()), 'Enrollment:', 'Regjistrimi:')).toEqual({
+      status: 'done',
+      method: 'exact',
+      font: 'Times-Roman',
+    });
   });
 
   test('when the exact way is not possible the line is redrawn', () => {
@@ -104,7 +116,11 @@ describe('undo and redo', () => {
   test('restore the page exactly, also after exporting in between', () => {
     const session = open(pdfs.twoLayer());
     const pictures = [session.render(0, 2)];
-    for (const [from, to] of [['12 March 2026', '1 May 2026'], ['IMPORTANT NOTICE', 'NOTE'], ['1 May 2026', '2 May 2026']]) {
+    for (const [from, to] of [
+      ['12 March 2026', '1 May 2026'],
+      ['IMPORTANT NOTICE', 'NOTE'],
+      ['1 May 2026', '2 May 2026'],
+    ]) {
       expect(edit(session, from, to).status).toBe('done');
       session.export([]);
       pictures.push(session.render(0, 2));

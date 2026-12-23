@@ -2,7 +2,7 @@
 import { explain } from './messages';
 import { PdfSession } from './session';
 import { READY, type Reply, type Request } from './protocol';
-import { combine } from './tools';
+import { combine } from './combine';
 
 const scope = self as unknown as {
   onmessage: (event: MessageEvent<Request>) => void;
@@ -36,6 +36,7 @@ scope.postMessage({ id: READY, value: null }, []);
 /** Pictures and files are handed over instead of copied. */
 function buffersIn(value: unknown): Transferable[] {
   if (value instanceof Uint8Array) return [value.buffer as ArrayBuffer];
-  if (value && typeof value === 'object') return Object.values(value).flatMap((v) => (v && typeof v === 'object' && !Array.isArray(v) ? buffersIn(v) : []));
+  if (value && typeof value === 'object')
+    return Object.values(value).flatMap((v) => (v && typeof v === 'object' && !Array.isArray(v) ? buffersIn(v) : []));
   return [];
 }

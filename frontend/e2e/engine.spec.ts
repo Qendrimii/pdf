@@ -30,7 +30,14 @@ test('the PDF engine edits a value and a form label in the browser', async ({ pa
       const texts = (await again.read(0)).lines.map((l) => l.text);
       pdf.close();
       const closed = await pdf.read(0).catch((e: Error) => e.message);
-      return { edits, places, texts, size: [picture.width, picture.height, picture.pixels.length], failure: typeof failure, closed };
+      return {
+        edits,
+        places,
+        texts,
+        size: [picture.width, picture.height, picture.pixels.length],
+        failure: typeof failure,
+        closed,
+      };
     },
     [CLIENT, Buffer.from(twoLayer()).toString('base64'), PLACEHOLDER] as const,
   );
@@ -39,7 +46,10 @@ test('the PDF engine edits a value and a form label in the browser', async ({ pa
     { status: 'done', method: 'exact', font: null },
     { status: 'done', method: 'exact', font: null },
   ]);
-  expect(result.places).toEqual([{ where: 'page', page: 0 }, { where: 'page', page: 1 }]);
+  expect(result.places).toEqual([
+    { where: 'page', page: 0 },
+    { where: 'page', page: 1 },
+  ]);
   expect(result.texts).toEqual(expect.arrayContaining(['Rruga Ëndrra 5', 'Dated:']));
   expect(result.size).toEqual([595, 842, 595 * 842 * 3]);
   expect(result.failure).toBe('string');

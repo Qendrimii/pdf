@@ -31,7 +31,11 @@ function embedded(doc: Doc, name = 'Times-Roman') {
 function addPage(doc: Doc, resources: Obj | object, contents: string | string[], more: Record<string, unknown> = {}) {
   const parts = Array.isArray(contents) ? contents : [contents];
   const page = doc.addPage([0, 0, 595, 842], 0, resources, latin1(parts[0]));
-  if (parts.length > 1) page.put('Contents', parts.map((p) => doc.addStream(latin1(p), {})));
+  if (parts.length > 1)
+    page.put(
+      'Contents',
+      parts.map((p) => doc.addStream(latin1(p), {})),
+    );
   for (const [key, value] of Object.entries(more)) page.put(key, value);
   doc.insertPage(-1, page);
 }
@@ -47,7 +51,8 @@ export function twoLayer(): Uint8Array {
   const doc = new mupdf.PDFDocument();
   const fonts = standardFonts(doc);
   const cut = embedded(doc);
-  const label = (x: number, y: number, text: string) => `q BT /C1 9 Tf 1 0 0 1 ${x} ${y} Tm [<${cut.hex(text)}>] TJ ET Q\n`;
+  const label = (x: number, y: number, text: string) =>
+    `q BT /C1 9 Tf 1 0 0 1 ${x} ${y} Tm [<${cut.hex(text)}>] TJ ET Q\n`;
   const template = form(
     doc,
     { Font: { C1: cut.ref, F2: fonts.F2 } },
@@ -152,7 +157,7 @@ export function pieces(): Uint8Array {
     { Font: standardFonts(doc) },
     'BT /F1 12 Tf 60 700 Td (Invoice ) Tj [(num) 20 (ber: )] TJ /F2 12 Tf (AB-1001) Tj /F1 12 Tf ( paid) Tj ET\n' +
       'BT /F1 12 Tf 1.5 Tc 3 Tw 60 660 Td (Spaced out words) Tj 200 0 Td (same row) Tj ET\n' +
-      "BT /F1 12 Tf 14 TL 60 620 Td (Upper) Tj (Next line) ' 2 1 (Quoted line) \" ET",
+      'BT /F1 12 Tf 14 TL 60 620 Td (Upper) Tj (Next line) \' 2 1 (Quoted line) " ET',
   );
   return finish(doc);
 }
@@ -178,7 +183,10 @@ export function hiddenLayer(): Uint8Array {
     { Font: standardFonts(doc), Properties: { L0: layer } },
     `/OC /L0 BDC\n${show(60, 700, 'Hidden')}EMC\n${show(60, 660, 'Visible text')}`,
   );
-  doc.getTrailer().get('Root').put('OCProperties', { OCGs: [layer], D: { OFF: [layer], Order: [layer] } });
+  doc
+    .getTrailer()
+    .get('Root')
+    .put('OCProperties', { OCGs: [layer], D: { OFF: [layer], Order: [layer] } });
   return finish(doc);
 }
 
@@ -192,7 +200,10 @@ export function redrawChangesMore(): Uint8Array {
     `/OC /L0 BDC\n${show(60, 700, 'Hidden')}EMC\n${show(60, 660, 'Visible text')}` +
       'q 1 0 0 rg 1 0 0 RG 0.35 w BT 2 Tr /F2 10 Tf 60 575 Td (IMPORTANT NOTICE) Tj ET Q\n',
   );
-  doc.getTrailer().get('Root').put('OCProperties', { OCGs: [layer], D: { OFF: [layer], Order: [layer] } });
+  doc
+    .getTrailer()
+    .get('Root')
+    .put('OCProperties', { OCGs: [layer], D: { OFF: [layer], Order: [layer] } });
   return finish(doc);
 }
 
@@ -220,18 +231,24 @@ function withHiddenLayer(doc: Doc): Uint8Array {
   if (contents.isArray()) contents.forEach((s) => void parts.push(s));
   else parts.push(contents);
   page.put('Contents', [...parts, doc.addStream(latin1(`\n/OC /L0 BDC\n${show(60, 40, 'Draft')}EMC\n`), {})]);
-  doc.getTrailer().get('Root').put('OCProperties', { OCGs: [layer], D: { OFF: [layer], Order: [layer] } });
+  doc
+    .getTrailer()
+    .get('Root')
+    .put('OCProperties', { OCGs: [layer], D: { OFF: [layer], Order: [layer] } });
   return finish(doc);
 }
 
 /** A table whose cells hide what doesn't fit, as many programs draw them. */
 export function clippedCells(): Uint8Array {
   const doc = new mupdf.PDFDocument();
-  const cell = (x: number, y: number, text: string) => `q ${x} ${y - 4} 60 16 re W n\n${show(x + 2, y, text, 'F1', 10)}Q\n`;
+  const cell = (x: number, y: number, text: string) =>
+    `q ${x} ${y - 4} 60 16 re W n\n${show(x + 2, y, text, 'F1', 10)}Q\n`;
   addPage(
     doc,
     { Font: standardFonts(doc) },
-    cell(60, 700, 'Agim Berisha Prishtina') + cell(120, 700, 'Lipjan') + cell(60, 660, 'Agim') +
+    cell(60, 700, 'Agim Berisha Prishtina') +
+      cell(120, 700, 'Lipjan') +
+      cell(60, 660, 'Agim') +
       `q 60 600 60 16 re W n\n${show(300, 604, 'Never seen', 'F1', 10)}Q\n`,
   );
   return finish(doc);
@@ -269,14 +286,21 @@ export function sharedContents(): Uint8Array {
   addPage(doc, resources, `/OC /L0 BDC\n${show(60, 40, 'Draft')}EMC\n${show(60, 700, 'On both pages', 'F1', 12)}`);
   addPage(doc, resources, '');
   doc.findPage(1).put('Contents', doc.findPage(0).get('Contents'));
-  doc.getTrailer().get('Root').put('OCProperties', { OCGs: [layer], D: { OFF: [layer], Order: [layer] } });
+  doc
+    .getTrailer()
+    .get('Root')
+    .put('OCProperties', { OCGs: [layer], D: { OFF: [layer], Order: [layer] } });
   return finish(doc);
 }
 
 /** A value printed over a few underscores. */
 export function onUnderscores(): Uint8Array {
   const doc = new mupdf.PDFDocument();
-  addPage(doc, { Font: standardFonts(doc) }, show(75, 700, '____', 'F1', 12) + show(70, 700, 'Filled in value', 'F1', 12));
+  addPage(
+    doc,
+    { Font: standardFonts(doc) },
+    show(75, 700, '____', 'F1', 12) + show(70, 700, 'Filled in value', 'F1', 12),
+  );
   return withHiddenLayer(doc);
 }
 
@@ -318,22 +342,44 @@ export function outsideThePage(): Uint8Array {
   addPage(doc, { Font: fonts }, show(60, 700, 'Second page', 'F1', 12));
   const page = doc.findPage(1);
   const look = doc.addStream(latin1(`/Tx BMC q ${show(2, 5, 'Sample Client', 'F1', 12)}Q EMC`), {
-    Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 200, 20], Resources: { Font: fonts },
+    Type: 'XObject',
+    Subtype: 'Form',
+    BBox: [0, 0, 200, 20],
+    Resources: { Font: fonts },
   });
   const field = doc.addObject({
-    Type: 'Annot', Subtype: 'Widget', FT: 'Tx', T: doc.newString('client'), V: doc.newString('Sample Client'),
-    DA: doc.newString('/F1 12 Tf 0 g'), Rect: [60, 600, 260, 620], P: page, F: 4, AP: { N: look },
+    Type: 'Annot',
+    Subtype: 'Widget',
+    FT: 'Tx',
+    T: doc.newString('client'),
+    V: doc.newString('Sample Client'),
+    DA: doc.newString('/F1 12 Tf 0 g'),
+    Rect: [60, 600, 260, 620],
+    P: page,
+    F: 4,
+    AP: { N: look },
   });
   page.put('Annots', [field]);
-  doc.getTrailer().get('Root').put('AcroForm', { Fields: [field], DR: { Font: fonts }, DA: doc.newString('/F1 12 Tf 0 g') });
+  doc
+    .getTrailer()
+    .get('Root')
+    .put('AcroForm', { Fields: [field], DR: { Font: fonts }, DA: doc.newString('/F1 12 Tf 0 g') });
   const note = (doc.loadPage(1) as mupdf.PDFPage).createAnnotation('FreeText');
   note.setRect([60, 300, 260, 330]);
   note.setContents('A note for Other Client');
   note.update();
-  doc.getTrailer().get('Root').put('Metadata', doc.addStream(
-    latin1('<x:xmpmeta xmlns:x="adobe:ns:meta/"><dc:title><rdf:li>Offer for Third &amp; Client</rdf:li></dc:title></x:xmpmeta>'),
-    { Type: 'Metadata', Subtype: 'XML' },
-  ));
+  doc
+    .getTrailer()
+    .get('Root')
+    .put(
+      'Metadata',
+      doc.addStream(
+        latin1(
+          '<x:xmpmeta xmlns:x="adobe:ns:meta/"><dc:title><rdf:li>Offer for Third &amp; Client</rdf:li></dc:title></x:xmpmeta>',
+        ),
+        { Type: 'Metadata', Subtype: 'XML' },
+      ),
+    );
   return finish(doc);
 }
 
@@ -350,7 +396,10 @@ export function signature(signed: boolean): Uint8Array {
   const field = doc.addObject({ FT: 'Sig', T: doc.newString('Signature1'), ...value });
   const group = doc.addObject({ T: doc.newString('Group'), Kids: [field] });
   field.put('Parent', group);
-  doc.getTrailer().get('Root').put('AcroForm', { Fields: [group] });
+  doc
+    .getTrailer()
+    .get('Root')
+    .put('AcroForm', { Fields: [group] });
   return finish(doc);
 }
 
@@ -375,7 +424,8 @@ export function storedText(bytes: Uint8Array): string {
 
 function collectStrings(obj: Obj, all: string[]) {
   if (obj.isString()) all.push(obj.asString());
-  else if (obj.isArray() || obj.isDictionary()) obj.forEach((value) => void (value.isIndirect() || collectStrings(value, all)));
+  else if (obj.isArray() || obj.isDictionary())
+    obj.forEach((value) => void (value.isIndirect() || collectStrings(value, all)));
 }
 
 /** The first page links to the second twice: directly, and by a name kept in the document. A bookmark leads there too. */
@@ -384,8 +434,11 @@ export function linked(): Uint8Array {
   const fonts = standardFonts(doc);
   for (const name of ['First page', 'Second page']) addPage(doc, { Font: fonts }, show(60, 700, name, 'F1', 12));
   const target = [doc.findPage(1), doc.newName('Fit')];
-  const link = (y: number, dest: object) => doc.addObject({ Type: 'Annot', Subtype: 'Link', Rect: [60, y, 200, y + 20], Border: [0, 0, 0], ...dest });
-  doc.findPage(0).put('Annots', [link(600, { Dest: target }), link(500, { A: { S: 'GoTo', D: doc.newString('chapter') } })]);
+  const link = (y: number, dest: object) =>
+    doc.addObject({ Type: 'Annot', Subtype: 'Link', Rect: [60, y, 200, y + 20], Border: [0, 0, 0], ...dest });
+  doc
+    .findPage(0)
+    .put('Annots', [link(600, { Dest: target }), link(500, { A: { S: 'GoTo', D: doc.newString('chapter') } })]);
   const outlines = doc.addObject({ Type: 'Outlines', Count: 1 });
   const bookmark = doc.addObject({ Title: doc.newString('Second page'), Dest: target, Parent: outlines });
   outlines.put('First', bookmark);
@@ -397,7 +450,11 @@ export function linked(): Uint8Array {
 }
 
 /** A picture that goes from dark to light with a little noise, like a photo. The top quarter can be see-through. */
-export function photo(width: number, height: number, { seeThrough = false } = {}): { data: Uint8Array; width: number; height: number } {
+export function photo(
+  width: number,
+  height: number,
+  { seeThrough = false } = {},
+): { data: Uint8Array; width: number; height: number } {
   const pixmap = new mupdf.Pixmap(mupdf.ColorSpace.DeviceRGB, [0, 0, width, height], seeThrough);
   const pixels = pixmap.getPixels();
   const parts = seeThrough ? 4 : 3;
@@ -427,9 +484,23 @@ export function sharedList(onEveryPage = true): Uint8Array {
   all.put('TPL1', drawing('Drawn on page 1', 700));
   all.put('TPL2', drawing('Drawn on page 2', 700));
   all.put('TPL3', drawing('Drawn on page 3', 700, '/Part#20two Do\n'));
-  all.put('Part two', without('Nested on page 3', 660, 'q /Pattern cs /Dots scn 60 500 200 100 re f Q\nq /Soft gs 0 0 1 rg 60 300 200 100 re f Q\n'));
+  all.put(
+    'Part two',
+    without(
+      'Nested on page 3',
+      660,
+      'q /Pattern cs /Dots scn 60 500 200 100 re f Q\nq /Soft gs 0 0 1 rg 60 300 200 100 re f Q\n',
+    ),
+  );
   const dots = doc.addStream(latin1('1 0 0 rg 0 0 5 5 re f\n/F1 6 Tf BT 0 8 Td (Pattern on page 3) Tj ET'), {
-    Type: 'Pattern', PatternType: 1, PaintType: 1, TilingType: 1, BBox: [0, 0, 20, 20], XStep: 20, YStep: 20, Resources: list,
+    Type: 'Pattern',
+    PatternType: 1,
+    PaintType: 1,
+    TilingType: 1,
+    BBox: [0, 0, 20, 20],
+    XStep: 20,
+    YStep: 20,
+    Resources: list,
   });
   list.get('Pattern').put('Dots', dots);
   const mask = (text: string) => {
@@ -439,7 +510,8 @@ export function sharedList(onEveryPage = true): Uint8Array {
   };
   list.get('ExtGState').put('Soft', mask('Mask on page 3'));
   list.get('ExtGState').put('Hard', mask('Mask on page 1'));
-  for (const contents of ['/TPL1 Do q /Hard gs 0 0 100 100 re f Q', '/TPL2 Do', '/TPL3 Do']) addPage(doc, list, contents);
+  for (const contents of ['/TPL1 Do q /Hard gs 0 0 100 100 re f Q', '/TPL2 Do', '/TPL3 Do'])
+    addPage(doc, list, contents);
   if (!onEveryPage) {
     for (let page = 0; page < 3; page++) doc.findPage(page).delete('Resources');
     doc.getTrailer().get('Root', 'Pages').put('Resources', list);

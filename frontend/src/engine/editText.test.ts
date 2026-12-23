@@ -35,8 +35,17 @@ describe('finding lines', () => {
   test('each piece of text on the invoice is its own line, with its look', () => {
     const doc = open(pdfs.twoLayer());
     expect(texts(doc)).toEqual([
-      'Address:', 'Enrollment:', 'Date:', 'Total:', 'IMPORTANT NOTICE', pdfs.PLACEHOLDER, pdfs.PLACEHOLDER,
-      '12 March 2026', 'Reference 4145', '7,400.00', 'Chassis AB123456',
+      'Address:',
+      'Enrollment:',
+      'Date:',
+      'Total:',
+      'IMPORTANT NOTICE',
+      pdfs.PLACEHOLDER,
+      pdfs.PLACEHOLDER,
+      '12 March 2026',
+      'Reference 4145',
+      '7,400.00',
+      'Chassis AB123456',
     ]);
     const amount = find(doc, '7,400.00');
     expect(amount).toMatchObject({ size: 8, angle: 0, bold: false, serif: false, color: '#000000' });
@@ -71,7 +80,9 @@ describe('changing a line', () => {
   });
 
   test('adding to the end', () => {
-    expect(texts(change(pdfs.twoLayer(), 'Chassis AB123456', 'Chassis AB123456-X').after)).toContain('Chassis AB123456-X');
+    expect(texts(change(pdfs.twoLayer(), 'Chassis AB123456', 'Chassis AB123456-X').after)).toContain(
+      'Chassis AB123456-X',
+    );
   });
 
   test('removing it', () => {
@@ -127,7 +138,10 @@ describe('lines drawn in several pieces', () => {
   test('each piece keeps its own font', () => {
     const { after } = change(pdfs.pieces(), 'Invoice number: AB-1001 paid', 'Invoice number: ZZ-9 paid');
     const fonts: string[] = [];
-    after.loadPage(0).toStructuredText('').walk({ onChar: (c, _o, font) => void (c === 'Z' || c === 'p' ? fonts.push(c + font.getName()) : 0) });
+    after
+      .loadPage(0)
+      .toStructuredText('')
+      .walk({ onChar: (c, _o, font) => void (c === 'Z' || c === 'p' ? fonts.push(c + font.getName()) : 0) });
     expect(fonts.slice(0, 3)).toEqual(['ZHelvetica-Bold', 'ZHelvetica-Bold', 'pHelvetica']);
   });
 
@@ -174,7 +188,9 @@ describe('letters the original font does not have', () => {
     const doc = open(pdfs.twoLayer());
     const line = find(doc, 'Enrollment:').id;
     expect(previewEdit(doc, { page: 0, line, text: 'Regjistrimi:', keep: 'left' })).toMatchObject({
-      missing: ['R', 'g', 'j', 'i'], replacementFont: 'Times-Roman', impossible: [],
+      missing: ['R', 'g', 'j', 'i'],
+      replacementFont: 'Times-Roman',
+      impossible: [],
     });
     const { after } = change(pdfs.twoLayer(), 'Enrollment:', 'Regjistrimi:');
     expect(texts(after).slice(0, 4)).toEqual(['Address:', 'Regjistrimi:', 'Date:', 'Total:']);
@@ -183,7 +199,10 @@ describe('letters the original font does not have', () => {
   test('are not needed when the change only uses letters it has', () => {
     const doc = open(pdfs.twoLayer());
     const line = find(doc, 'Enrollment:').id;
-    expect(previewEdit(doc, { page: 0, line, text: 'Enrolled:', keep: 'left' })).toMatchObject({ missing: [], replacementFont: null });
+    expect(previewEdit(doc, { page: 0, line, text: 'Enrolled:', keep: 'left' })).toMatchObject({
+      missing: [],
+      replacementFont: null,
+    });
   });
 
   test('that no font has are refused', () => {

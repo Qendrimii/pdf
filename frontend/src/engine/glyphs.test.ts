@@ -11,8 +11,13 @@ const read = (bytes: Uint8Array, page = 0) => {
 
 describe('every drawn letter is matched to the instruction that draws it', () => {
   test.each([
-    ['two layers', pdfs.twoLayer(), 'Address:Enrollment:Date:Total:IMPORTANT NOTICE' + pdfs.PLACEHOLDER.repeat(2) +
-      '12 March 2026Reference 41457,400.00Chassis AB123456'],
+    [
+      'two layers',
+      pdfs.twoLayer(),
+      'Address:Enrollment:Date:Total:IMPORTANT NOTICE' +
+        pdfs.PLACEHOLDER.repeat(2) +
+        '12 March 2026Reference 41457,400.00Chassis AB123456',
+    ],
     ['a shared form', pdfs.sharedForm(), 'Old Company NameFirst page'],
     ['contents in several streams', pdfs.splitContents(), 'First streamSecond stream'],
     ['a turned page', pdfs.rotated(90), 'Turned page text'],
@@ -28,7 +33,10 @@ describe('every drawn letter is matched to the instruction that draws it', () =>
 
 test('a letter knows its instruction, its place in it, and where it is drawn', () => {
   const { glyphs } = readGlyphs(open(pdfs.pieces()), 0);
-  const i = glyphs.map((g) => g.text).join('').indexOf('ber: ');
+  const i = glyphs
+    .map((g) => g.text)
+    .join('')
+    .indexOf('ber: ');
   const { show, index, code, matrix } = glyphs[i];
   expect([show.op.op, index, code, show.size]).toEqual(['TJ', 3, 'b'.charCodeAt(0), 12]);
   expect(matrix[5]).toBeCloseTo(842 - 700, 3);

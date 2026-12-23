@@ -3,7 +3,8 @@ import { copyOf, entriesOf, partsOf } from './objects';
 
 const latin1 = new TextDecoder('latin1');
 /** A name as text, with one letter for every byte. Files can also write a byte as # and its number. */
-const plain = (name: string) => name.replace(/#([0-9a-f]{2})/gi, (_, hex) => latin1.decode(Uint8Array.of(parseInt(hex, 16))));
+const plain = (name: string) =>
+  name.replace(/#([0-9a-f]{2})/gi, (_, hex) => latin1.decode(Uint8Array.of(parseInt(hex, 16))));
 const nameOf = (name: PDFObject) => plain(String(name).slice(1));
 
 function commandsOf(stream: PDFObject): string {
@@ -31,16 +32,22 @@ const LABELS = new Set(['BMC', 'MP', 'ri', ...'<>()[]{}']);
 
 /** The names in drawing commands. Without a part, it could be any. Too many does no harm: only names that are in the list count. */
 function* namesIn(commands: string): Generator<[name: string, part?: string]> {
-  for (const [, name, next = ''] of commands.matchAll(/\/([^\0\t\n\f\r ()<>[\]{}/%]*)(?=[\0\t\n\f\r \d.+-]*([A-Za-z]+|[^A-Za-z])?)/g)) {
+  for (const [, name, next = ''] of commands.matchAll(
+    /\/([^\0\t\n\f\r ()<>[\]{}/%]*)(?=[\0\t\n\f\r \d.+-]*([A-Za-z]+|[^A-Za-z])?)/g,
+  )) {
     if (!LABELS.has(next)) yield [plain(name), PARTS.get(next)];
   }
 }
 
-const streamsIn = (item: PDFObject): PDFObject[] => (item.isStream() ? [item] : entriesOf(item).flatMap(([, value]) => streamsIn(value)));
+const streamsIn = (item: PDFObject): PDFObject[] =>
+  item.isStream() ? [item] : entriesOf(item).flatMap(([, value]) => streamsIn(value));
 
 /** What has drawing commands of its own: nested drawings, patterns, masks and drawn letters. */
 function drawingIn(item: PDFObject): { owner: PDFObject; streams: PDFObject[] } | null {
-  if (item.isStream()) return item.get('Subtype').asName() === 'Form' || !item.get('PatternType').isNull() ? { owner: item, streams: [item] } : null;
+  if (item.isStream())
+    return item.get('Subtype').asName() === 'Form' || !item.get('PatternType').isNull()
+      ? { owner: item, streams: [item] }
+      : null;
   if (!item.isDictionary()) return null;
   const letters = item.get('CharProcs');
   if (letters.isDictionary()) return { owner: item, streams: streamsIn(letters) };
@@ -93,8 +100,14 @@ export function giveOwnLists(doc: PDFDocument, pages: PDFObject[]) {
 
   for (const page of pages) {
     // A command can begin in one part of the page and end in the next.
-    const commands = [partsOf(page.get('Contents')).filter((part) => part.isStream()).map(commandsOf).join('\n')];
-    for (const note of partsOf(page.get('Annots'))) for (const look of streamsIn(note.get('AP'))) enter(look, [look], commands);
+    const commands = [
+      partsOf(page.get('Contents'))
+        .filter((part) => part.isStream())
+        .map(commandsOf)
+        .join('\n'),
+    ];
+    for (const note of partsOf(page.get('Annots')))
+      for (const look of streamsIn(note.get('AP'))) enter(look, [look], commands);
     const list = page.get('Resources');
     if (list.isDictionary()) trim(page, list, commands);
   }

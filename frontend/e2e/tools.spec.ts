@@ -4,17 +4,24 @@ import * as mupdf from 'mupdf';
 import { PdfSession } from '../src/engine/session';
 import { linked, locked, photo, twoLayer } from '../src/engine/testing/pdfs';
 import { everything } from '../src/engine/testing/raw';
-import { combine } from '../src/engine/tools';
+import { combine } from '../src/engine/combine';
 import { download, expect, pdfFile, test } from './local';
 
-const png = (name: string, width: number, height: number) => ({ name, mimeType: 'image/png', buffer: Buffer.from(photo(width, height).data) });
-const choose = (page: Page, ...files: { name: string; mimeType: string; buffer: Buffer }[]) => page.locator('input[type=file]').setInputFiles(files);
+const png = (name: string, width: number, height: number) => ({
+  name,
+  mimeType: 'image/png',
+  buffer: Buffer.from(photo(width, height).data),
+});
+const choose = (page: Page, ...files: { name: string; mimeType: string; buffer: Buffer }[]) =>
+  page.locator('input[type=file]').setInputFiles(files);
 
 /** What the Download link gives, read in the page: security software can hold a downloaded file back. */
 async function result(page: Page): Promise<{ name: string; bytes: Uint8Array }> {
   const link = page.getByRole('link', { name: 'Download' });
   await expect(link).toBeVisible({ timeout: 30_000 });
-  const data = await link.evaluate(async (a: HTMLAnchorElement) => [...new Uint8Array(await (await fetch(a.href)).arrayBuffer())]);
+  const data = await link.evaluate(async (a: HTMLAnchorElement) => [
+    ...new Uint8Array(await (await fetch(a.href)).arrayBuffer()),
+  ]);
   return { name: (await link.getAttribute('download'))!, bytes: Uint8Array.from(data) };
 }
 const open = (bytes: Uint8Array, password?: string) => {
@@ -22,7 +29,11 @@ const open = (bytes: Uint8Array, password?: string) => {
   if (opened.status !== 'open') throw new Error(opened.status);
   return opened.session;
 };
-const words = (bytes: Uint8Array, page = 0) => open(bytes).read(page).lines.map((line) => line.text).join('\n');
+const words = (bytes: Uint8Array, page = 0) =>
+  open(bytes)
+    .read(page)
+    .lines.map((line) => line.text)
+    .join('\n');
 
 test('the home page opens a PDF for editing, and Download gives the changed file', async ({ page }) => {
   await page.goto('/');
@@ -110,7 +121,16 @@ test('split: every page on its own', async ({ page }) => {
 
 test('arrange: move, turn and remove pages', async ({ page }) => {
   await page.goto('/arrange');
-  await choose(page, pdfFile('Report', combine([{ kind: 'pdf', bytes: linked() }, { kind: 'pdf', bytes: locked('x'), password: 'x' }])));
+  await choose(
+    page,
+    pdfFile(
+      'Report',
+      combine([
+        { kind: 'pdf', bytes: linked() },
+        { kind: 'pdf', bytes: locked('x'), password: 'x' },
+      ]),
+    ),
+  );
   const cards = page.getByRole('listitem');
   await expect(cards).toHaveCount(3);
   await cards.nth(1).getByRole('button', { name: 'Remove page 2' }).click();
@@ -128,7 +148,14 @@ test('arrange: move, turn and remove pages', async ({ page }) => {
   await page.getByRole('button', { name: 'Make the new PDF' }).click();
   const { name, bytes } = await result(page);
   expect(name).toBe('Report (arranged).pdf');
-  expect(open(bytes).info().pages.map(({ width, height }) => [width, height])).toEqual([[595, 842], [842, 595]]);
+  expect(
+    open(bytes)
+      .info()
+      .pages.map(({ width, height }) => [width, height]),
+  ).toEqual([
+    [595, 842],
+    [842, 595],
+  ]);
   expect([words(bytes, 0), words(bytes, 1)]).toEqual(['Protected text', 'First page']);
 });
 
@@ -155,7 +182,10 @@ test('pictures to PDF, and PDF to pictures', async ({ page }) => {
   await page.getByRole('button', { name: 'Make one PDF' }).click();
   const made = await result(page);
   expect(made.name).toBe('a.pdf');
-  expect(open(made.bytes).info().pages).toEqual([{ width: 400, height: 200 }, { width: 200, height: 400 }]);
+  expect(open(made.bytes).info().pages).toEqual([
+    { width: 400, height: 200 },
+    { width: 200, height: 400 },
+  ]);
 
   await page.goto('/pdf-to-pictures');
   await choose(page, pdfFile('Slides', made.bytes));
@@ -181,7 +211,10 @@ test('a password is added, then removed, without choosing the file again', async
   await page.getByRole('button', { name: 'Remove a password' }).click();
   await expect(page).toHaveURL(/remove-password$/);
   await page.getByRole('button', { name: 'Remove the password' }).click();
-  await expect(page.getByRole('link', { name: 'Download' })).toHaveAttribute('download', 'Contract (locked) (unlocked).pdf');
+  await expect(page.getByRole('link', { name: 'Download' })).toHaveAttribute(
+    'download',
+    'Contract (locked) (unlocked).pdf',
+  );
   expect(words((await result(page)).bytes)).toBe('First page');
 });
 
@@ -196,7 +229,7 @@ test('a PDF without a password has nothing to remove, and other files are refuse
 
 const other = (name: string) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.from('x') });
 
-test('files that a tool can\'t use are all named', async ({ page }) => {
+test("files that a tool can't use are all named", async ({ page }) => {
   await page.goto('/merge');
   await choose(page, pdfFile('One', linked()), other('notes.docx'), other('photo.heic'));
   await expect(page.getByText("notes.docx and photo.heic can't be used here")).toBeVisible();
@@ -207,7 +240,9 @@ test('files that a tool can\'t use are all named', async ({ page }) => {
   await expect(page.getByRole('listitem')).toHaveCount(2);
 });
 
-test('work on the pages is still there after a look at the result, and is not lost without a question', async ({ page }) => {
+test('work on the pages is still there after a look at the result, and is not lost without a question', async ({
+  page,
+}) => {
   await page.goto('/arrange');
   await choose(page, pdfFile('Report', linked()));
   const question = page.getByRole('dialog');
@@ -256,7 +291,9 @@ test('files chosen for merging are not lost without a question', async ({ page }
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Change the words in a PDF');
 });
 
-test('a finished file that goes on to another tool or the editor is not lost there without a question', async ({ page }) => {
+test('a finished file that goes on to another tool or the editor is not lost there without a question', async ({
+  page,
+}) => {
   const question = page.getByRole('dialog');
   await page.goto('/merge');
   await choose(page, pdfFile('One', linked()), pdfFile('Two', twoLayer()));
@@ -282,7 +319,10 @@ test('a finished file that goes on to another tool or the editor is not lost the
 
 test('work on a PDF that was put away does not turn up later', async ({ page }) => {
   await page.goto('/split');
-  await choose(page, pdfFile('Long', combine(Array.from({ length: 60 }, () => ({ kind: 'pdf' as const, bytes: linked() })))));
+  await choose(
+    page,
+    pdfFile('Long', combine(Array.from({ length: 60 }, () => ({ kind: 'pdf' as const, bytes: linked() })))),
+  );
   await page.getByRole('button', { name: 'Save every page on its own' }).click();
   await expect(page.getByRole('status').filter({ hasText: /Page \d+ of 120/ })).toBeVisible();
   // Clicked from inside the page, before a fast computer is done.
@@ -383,7 +423,10 @@ test('the tab says which tool is open', async ({ page }) => {
 
 test('splitting a long document shows how far it is', async ({ page }) => {
   await page.goto('/split');
-  await choose(page, pdfFile('Long', combine(Array.from({ length: 150 }, () => ({ kind: 'pdf' as const, bytes: linked() })))));
+  await choose(
+    page,
+    pdfFile('Long', combine(Array.from({ length: 150 }, () => ({ kind: 'pdf' as const, bytes: linked() })))),
+  );
   await expect(page.getByRole('listitem')).toHaveCount(300);
   await page.getByRole('button', { name: 'Save every page on its own' }).click();
   await expect(page.getByRole('status').filter({ hasText: /Page \d+ of 300/ })).toBeVisible();

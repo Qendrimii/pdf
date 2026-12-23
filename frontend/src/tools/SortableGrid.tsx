@@ -1,9 +1,25 @@
-import { closestCenter, DndContext, KeyboardSensor, MouseSensor, TouchSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
-import { arrayMove, rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
+import {
+  closestCenter,
+  DndContext,
+  KeyboardSensor,
+  MouseSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  arrayMove,
+  rectSortingStrategy,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+} from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { ReactNode } from 'react';
 
-export const GRID = 'grid grid-cols-[repeat(auto-fill,9.5rem)] justify-evenly gap-x-4 gap-y-8 sm:justify-start sm:gap-x-8';
+export const GRID =
+  'grid grid-cols-[repeat(auto-fill,9.5rem)] justify-evenly gap-x-4 gap-y-8 sm:justify-start sm:gap-x-8';
 
 interface Props<T> {
   items: T[];
@@ -44,8 +60,17 @@ export function SortableGrid<T extends { id: string }>({ items, locked, onOrder,
 function Card({ id, name, picture, below }: { id: string; name: string; picture: ReactNode; below: ReactNode }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
   return (
-    <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} className={`flex w-38 flex-col items-center gap-2 ${isDragging ? 'z-10' : ''}`}>
-      <button {...attributes} {...listeners} aria-label={`Move ${name}`} className="cursor-grab select-none active:cursor-grabbing">
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={`flex w-38 flex-col items-center gap-2 ${isDragging ? 'z-10' : ''}`}
+    >
+      <button
+        {...attributes}
+        {...listeners}
+        aria-label={`Move ${name}`}
+        className="cursor-grab select-none active:cursor-grabbing"
+      >
         {picture}
       </button>
       {below}

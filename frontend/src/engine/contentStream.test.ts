@@ -23,7 +23,11 @@ const args = (text: string) => parse(text)[0].args.map(plain);
 test('operations keep their exact place in the file', () => {
   const source = '  q\n1 0 0 1 10.5 -.25 cm % move\nBT (a) Tj ET';
   expect(parse(source).map((o) => source.slice(o.start, o.end))).toEqual([
-    'q', '1 0 0 1 10.5 -.25 cm', 'BT', '(a) Tj', 'ET',
+    'q',
+    '1 0 0 1 10.5 -.25 cm',
+    'BT',
+    '(a) Tj',
+    'ET',
   ]);
   expect(args('1 0 0 1 10.5 -.25 cm')).toEqual([1, 0, 0, 1, 10.5, -0.25]);
 });
@@ -52,12 +56,13 @@ test('names with escaped characters', () => {
 
 test('dictionaries, true, false and null are arguments, not operators', () => {
   expect(args('/Span <</MCID 0 /On true /ActualText (hi) /None null>> BDC')).toEqual([
-    '/Span', ['/MCID', 0, '/On', true, '/ActualText', 'hi', '/None', null],
+    '/Span',
+    ['/MCID', 0, '/On', true, '/ActualText', 'hi', '/None', null],
   ]);
 });
 
 test('operators need no space before a string or name', () => {
-  expect(parse('BT/F1 8 Tf(a)Tj(b)\' ET').map((o) => o.op)).toEqual(['BT', 'Tf', 'Tj', "'", 'ET']);
+  expect(parse("BT/F1 8 Tf(a)Tj(b)' ET").map((o) => o.op)).toEqual(['BT', 'Tf', 'Tj', "'", 'ET']);
 });
 
 test('an inline image is skipped even when its data looks like the end marker', () => {

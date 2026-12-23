@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button } from '../components/common/Button';
+import { Button } from '../components/Button';
 import type { PictureFormat } from '../engine/tools';
 import { Bar } from './Frame';
 import { TOOLS } from './list';
@@ -47,7 +47,14 @@ function Pictures({ file: { name, pdf }, busy, progress, make }: Work) {
           <legend className="sr-only">Kind of picture</legend>
           {FORMATS.map((option) => (
             <label key={option.name} className="flex items-center gap-2">
-              <input type="radio" name="format" aria-label={option.name} checked={chosen === option} onChange={() => setChosen(option)} className="h-4 w-4 accent-brand-600" />
+              <input
+                type="radio"
+                name="format"
+                aria-label={option.name}
+                checked={chosen === option}
+                onChange={() => setChosen(option)}
+                className="h-4 w-4 accent-brand-600"
+              />
               {option.name} <span className="text-gray-600">({option.hint})</span>
             </label>
           ))}

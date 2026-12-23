@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { useLeaveQuestion } from '../components/common/useLeaveQuestion';
+import { useLeaveQuestion } from '../components/useLeaveQuestion';
+import { messageOf } from '../utils/messageOf';
 
 /** What a tool made. */
 interface Made {
@@ -17,16 +18,27 @@ export interface Result extends Made {
   downloaded: boolean;
 }
 
-const TYPES: Record<string, string> = { pdf: 'application/pdf', zip: 'application/zip', jpg: 'image/jpeg', png: 'image/png' };
+const TYPES: Record<string, string> = {
+  pdf: 'application/pdf',
+  zip: 'application/zip',
+  jpg: 'image/jpeg',
+  png: 'image/png',
+};
 let lastUrl = '';
 
 /** Only the newest result keeps taking up memory. */
 function urlOf({ name, bytes }: Made): string {
   URL.revokeObjectURL(lastUrl);
-  return (lastUrl = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: TYPES[name.split('.').pop()!] })));
+  return (lastUrl = URL.createObjectURL(
+    new Blob([bytes as Uint8Array<ArrayBuffer>], { type: TYPES[name.split('.').pop()!] }),
+  ));
 }
 
-export const resultOf = (name: string, bytes: Uint8Array, more: Pick<Made, 'note' | 'password'> = {}): Made => ({ name, bytes, ...more });
+export const resultOf = (name: string, bytes: Uint8Array, more: Pick<Made, 'note' | 'password'> = {}): Made => ({
+  name,
+  bytes,
+  ...more,
+});
 
 export type Work = (say: (progress: string) => void) => Promise<Made | null>;
 
@@ -56,7 +68,7 @@ export function useResult(worthKeeping = true) {
       if (!wanted()) return;
       setResult(made && { ...made, url: urlOf(made), downloaded: false });
     } catch (error) {
-      if (wanted()) toast.error((error as Error).message, { duration: 8000 });
+      if (wanted()) toast.error(messageOf(error), { duration: 8000 });
     } finally {
       if (wanted()) {
         setBusy(false);

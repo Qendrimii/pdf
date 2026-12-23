@@ -9,7 +9,10 @@ export function raw(objects: Record<number, Source>): Uint8Array {
   const table = ['0000000000 65535 f '];
   for (const [number, source] of Object.entries(objects)) {
     table[Number(number)] = `${String(file.length).padStart(10, '0')} 00000 n `;
-    const body = typeof source === 'string' ? source : `${source[0].replace(/>>$/, '')} /Length ${source[1].length} >>\nstream\n${source[1]}\nendstream`;
+    const body =
+      typeof source === 'string'
+        ? source
+        : `${source[0].replace(/>>$/, '')} /Length ${source[1].length} >>\nstream\n${source[1]}\nendstream`;
     file += `${number} 0 obj\n${body}\nendobj\n`;
   }
   const lines = Array.from(table, (line) => line ?? '0000000000 00000 f ').join('\n');
@@ -39,13 +42,24 @@ interface Parts {
 }
 
 /** Three pages, objects 10, 20 and 30. The second one is SECRET. Unused numbers make the engine renumber everything. */
-function threePages({ more = {}, root = '', page = {}, draw = {}, list = '/Resources << /Font << /F1 3 0 R >> >>', group = '' }: Parts): Uint8Array {
+function threePages({
+  more = {},
+  root = '',
+  page = {},
+  draw = {},
+  list = '/Resources << /Font << /F1 3 0 R >> >>',
+  group = '',
+}: Parts): Uint8Array {
   const objects: Record<number, Source> = {
     1: `<< /Type /Catalog /Pages 2 0 R ${root} >>`,
     2: `<< /Type /Pages /Count 3 /Kids [10 0 R 20 0 R 30 0 R] /MediaBox [0 0 595 842] ${group} >>`,
     3: FONT,
   };
-  for (const [n, name] of [[1, 'First page'], [2, 'SECRET page'], [3, 'Third page']] as const) {
+  for (const [n, name] of [
+    [1, 'First page'],
+    [2, 'SECRET page'],
+    [3, 'Third page'],
+  ] as const) {
     objects[n * 10] = `<< /Type /Page /Parent 2 0 R /Contents ${n * 10 + 1} 0 R ${list} ${page[n] ?? ''} >>`;
     objects[n * 10 + 1] = ['<< >>', words(name) + (draw[n] ?? '')];
   }
@@ -53,9 +67,14 @@ function threePages({ more = {}, root = '', page = {}, draw = {}, list = '/Resou
 }
 
 const TO_PAGE_2 = '<< /S /GoTo /D [20 0 R /Fit] >>';
-const link = (action: string) => `<< /Type /Annot /Subtype /Link /Rect [60 600 260 620] /Border [0 0 0] /A ${action} >>`;
-const look = (text: string): Source => ['<< /Type /XObject /Subtype /Form /BBox [0 0 200 20] /Resources << /Font << /F1 3 0 R >> >> >>', `BT /F1 12 Tf 2 5 Td (${text}) Tj ET`];
-const field = (about: string, more = '') => `<< /Type /Annot /Subtype /Widget /FT /Tx ${about} /Rect [60 500 260 520] /F 4 ${more} >>`;
+const link = (action: string) =>
+  `<< /Type /Annot /Subtype /Link /Rect [60 600 260 620] /Border [0 0 0] /A ${action} >>`;
+const look = (text: string): Source => [
+  '<< /Type /XObject /Subtype /Form /BBox [0 0 200 20] /Resources << /Font << /F1 3 0 R >> >> >>',
+  `BT /F1 12 Tf 2 5 Td (${text}) Tj ET`,
+];
+const field = (about: string, more = '') =>
+  `<< /Type /Annot /Subtype /Widget /FT /Tx ${about} /Rect [60 500 260 520] /F 4 ${more} >>`;
 
 /** The order in which a screen reader reads the document, with its own copy of the words. */
 const TAGS: Record<number, Source> = {
@@ -85,7 +104,10 @@ export const filledForm = () => threePages(FORM);
 /** Every way we know in which the first page can lead to something of the second. */
 export const leadingToPage2: Record<string, () => Uint8Array> = {
   'a link with a second action': () =>
-    threePages({ more: { 40: link(`<< /S /URI /URI (https://example.com) /Next ${TO_PAGE_2} >>`) }, page: { 1: '/Annots [40 0 R]' } }),
+    threePages({
+      more: { 40: link(`<< /S /URI /URI (https://example.com) /Next ${TO_PAGE_2} >>`) },
+      page: { 1: '/Annots [40 0 R]' },
+    }),
   'a button that reacts to the mouse': () =>
     threePages({
       more: { 40: field('/FT /Btn /Ff 65536 /T (next)', `/AA << /U ${TO_PAGE_2} >>`) },
@@ -94,10 +116,18 @@ export const leadingToPage2: Record<string, () => Uint8Array> = {
     }),
   'an action when the page opens': () => threePages({ page: { 1: `/AA << /O ${TO_PAGE_2} >>` } }),
   'a link into the reading order': () =>
-    threePages({ more: { ...TAGS, 40: link('<< /S /GoTo /D [10 0 R /Fit] /SD [62 0 R /Fit] >>') }, page: { 1: '/Annots [40 0 R]' }, root: '/StructTreeRoot 60 0 R' }),
+    threePages({
+      more: { ...TAGS, 40: link('<< /S /GoTo /D [10 0 R /Fit] /SD [62 0 R /Fit] >>') },
+      page: { 1: '/Annots [40 0 R]' },
+      root: '/StructTreeRoot 60 0 R',
+    }),
   'a bookmark tied to the reading order': () =>
     threePages({
-      more: { ...TAGS, 80: '<< /Type /Outlines /First 81 0 R /Last 81 0 R /Count 1 >>', 81: '<< /Title (First) /Parent 80 0 R /Dest [10 0 R /Fit] /SE 62 0 R >>' },
+      more: {
+        ...TAGS,
+        80: '<< /Type /Outlines /First 81 0 R /Last 81 0 R /Count 1 >>',
+        81: '<< /Title (First) /Parent 80 0 R /Dest [10 0 R /Fit] /SE 62 0 R >>',
+      },
       root: '/StructTreeRoot 60 0 R /Outlines 80 0 R',
     }),
   'an article that goes on': () =>
@@ -121,13 +151,21 @@ export const leadingToPage2: Record<string, () => Uint8Array> = {
   'fields in one group': filledForm,
   'a drawing with a letter outside English in its name': () =>
     threePages({
-      more: { 4: '<< /Font << /F1 3 0 R >> /XObject << /Bild#FC1 50 0 R /Bild#FC2 51 0 R >> >>', 50: drawing(words('First drawing', 600)), 51: drawing(words('SECRET drawing', 600)) },
+      more: {
+        4: '<< /Font << /F1 3 0 R >> /XObject << /Bild#FC1 50 0 R /Bild#FC2 51 0 R >> >>',
+        50: drawing(words('First drawing', 600)),
+        51: drawing(words('SECRET drawing', 600)),
+      },
       list: '/Resources 4 0 R',
       draw: { 1: '/Bild\xfc1 Do', 2: '/Bild#fc2 Do' },
     }),
   'a drawing with the name of a font': () =>
     threePages({
-      more: { 4: '<< /Font << /F1 3 0 R >> /XObject << /X1 50 0 R /F1 51 0 R >> >>', 50: drawing(words('First drawing', 600)), 51: drawing(words('SECRET drawing', 600)) },
+      more: {
+        4: '<< /Font << /F1 3 0 R >> /XObject << /X1 50 0 R /F1 51 0 R >> >>',
+        50: drawing(words('First drawing', 600)),
+        51: drawing(words('SECRET drawing', 600)),
+      },
       list: '/Resources 4 0 R',
       draw: { 1: '/X1 Do', 2: '/F1 Do' },
     }),
@@ -151,10 +189,16 @@ const writtenOut = (where: Parts) =>
       52: drawing('1 g 60 520 100 40 re f', '/Group << /S /Transparency /CS /DeviceGray >>'),
       53: drawing(words('On every page', 650)),
     },
-    draw: Object.fromEntries([1, 2, 3].map((n) => [n, `/X1 Do /Brand cs 1 scn 60 600 200 20 re f\n0.6 0.4 0.4 rg 300 600 200 20 re f\nq 60 450 400 40 re W n /Fade sh Q\nq /Soft gs 0 0 1 rg 60 500 300 80 re f Q\n`])),
+    draw: Object.fromEntries(
+      [1, 2, 3].map((n) => [
+        n,
+        `/X1 Do /Brand cs 1 scn 60 600 200 20 re f\n0.6 0.4 0.4 rg 300 600 200 20 re f\nq 60 450 400 40 re W n /Fade sh Q\nq /Soft gs 0 0 1 rg 60 500 300 80 re f Q\n`,
+      ]),
+    ),
   });
 export const listsWrittenOut: Record<string, () => Uint8Array> = {
-  'one list for all pages': () => writtenOut({ list: '/Resources 4 0 R', more: { 4: WRITTEN_OUT.replace('/Resources', '') } }),
+  'one list for all pages': () =>
+    writtenOut({ list: '/Resources 4 0 R', more: { 4: WRITTEN_OUT.replace('/Resources', '') } }),
   'a list on every page': () => writtenOut({ list: WRITTEN_OUT }),
   'a list on the group of pages': () => writtenOut({ list: '', group: WRITTEN_OUT }),
 };
@@ -186,7 +230,8 @@ export function linkedPages(count: number, to: (page: number) => number[]): Uint
   };
   for (let page = 0; page < count; page++) {
     const links = to(page);
-    objects[at(page)] = `<< /Type /Page /Parent 2 0 R /Contents ${at(page) + 1} 0 R /Resources << /Font << /F1 3 0 R >> >> /Annots [${links.map((_, i) => `${at(page) + 2 + i} 0 R`).join(' ')}] >>`;
+    objects[at(page)] =
+      `<< /Type /Page /Parent 2 0 R /Contents ${at(page) + 1} 0 R /Resources << /Font << /F1 3 0 R >> >> /Annots [${links.map((_, i) => `${at(page) + 2 + i} 0 R`).join(' ')}] >>`;
     objects[at(page) + 1] = ['<< >>', `BT /F1 12 Tf 20 200 Td (Page ${page + 1}) Tj ET`];
     links.forEach((target, i) => (objects[at(page) + 2 + i] = link(`<< /S /GoTo /D [${at(target)} 0 R /Fit] >>`)));
   }

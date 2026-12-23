@@ -18,7 +18,11 @@ export default defineConfig({
   projects: [
     { name: 'personal', testIgnore: 'tools.spec.ts', use: { baseURL: `http://localhost:${web}` } },
     // PUBLIC_URL runs the same tests on a finished build.
-    { name: 'public', testMatch: 'tools.spec.ts', use: { baseURL: process.env.PUBLIC_URL ?? `http://localhost:${open}` } },
+    {
+      name: 'public',
+      testMatch: 'tools.spec.ts',
+      use: { baseURL: process.env.PUBLIC_URL ?? `http://localhost:${open}` },
+    },
   ],
   use: { channel: 'chrome', actionTimeout: 15_000 },
   webServer: [

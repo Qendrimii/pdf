@@ -1,20 +1,6 @@
-import type { Picture } from '../engine/compare';
 import { LINE_HEIGHT, type AddedItem, type StandardFont, type TextLine } from '../engine/types';
 
 export type AddedText = Extract<AddedItem, { kind: 'text' }>;
-
-export function drawPicture(canvas: HTMLCanvasElement, { width, height, pixels }: Picture) {
-  canvas.width = width;
-  canvas.height = height;
-  const image = new ImageData(width, height);
-  for (let from = 0, to = 0; from < pixels.length; from += 3, to += 4) {
-    image.data[to] = pixels[from];
-    image.data[to + 1] = pixels[from + 1];
-    image.data[to + 2] = pixels[from + 2];
-    image.data[to + 3] = 255;
-  }
-  canvas.getContext('2d')!.putImageData(image, 0, 0);
-}
 
 /** Fonts on this PC whose letters are as wide as those of the PDF's standard fonts. */
 export const SCREEN_FONTS: Record<StandardFont, string> = {
@@ -22,9 +8,14 @@ export const SCREEN_FONTS: Record<StandardFont, string> = {
   'Times-Roman': '"Times New Roman", Times, serif',
   Courier: '"Courier New", Courier, monospace',
 };
-export const FONT_NAMES: Record<StandardFont, string> = { Helvetica: 'Helvetica', 'Times-Roman': 'Times', Courier: 'Courier' };
+export const FONT_NAMES: Record<StandardFont, string> = {
+  Helvetica: 'Helvetica',
+  'Times-Roman': 'Times',
+  Courier: 'Courier',
+};
 
-export const screenFont = (line: TextLine) => SCREEN_FONTS[line.mono ? 'Courier' : line.serif ? 'Times-Roman' : 'Helvetica'];
+export const screenFont = (line: TextLine) =>
+  SCREEN_FONTS[line.mono ? 'Courier' : line.serif ? 'Times-Roman' : 'Helvetica'];
 
 let ruler: CanvasRenderingContext2D | null = null;
 /** The size of added text, in points. */

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useDropzone, type Accept } from 'react-dropzone';
-import { Button } from '../components/common/Button';
+import { Button } from '../components/Button';
 import { refuse } from './refuse';
 
 interface Props {

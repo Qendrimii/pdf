@@ -1,4 +1,14 @@
-import { Combine, FileImage, Images, LayoutGrid, Lock, LockOpen, Minimize2, Scissors, type LucideIcon } from 'lucide-react';
+import {
+  Combine,
+  FileImage,
+  Images,
+  LayoutGrid,
+  Lock,
+  LockOpen,
+  Minimize2,
+  Scissors,
+  type LucideIcon,
+} from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { TOOLS } from './list';
 

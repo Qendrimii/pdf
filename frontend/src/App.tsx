@@ -1,9 +1,9 @@
-import { createBrowserRouter, Navigate, Outlet, RouterProvider } from 'react-router-dom';
-import { MainLayout } from './components/layout/MainLayout';
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom';
+import { MainLayout } from './components/MainLayout';
 import { EditorPage } from './editor/EditorPage';
 import { LibraryPage } from './library/LibraryPage';
 import { IS_PUBLIC } from './mode';
-import { HomePage } from './pages/HomePage';
+import { HomePage } from './tools/HomePage';
 import { ArrangePage } from './tools/ArrangePage';
 import { CompressPage } from './tools/CompressPage';
 import { TOOLS } from './tools/list';
@@ -14,11 +14,7 @@ import { SplitPage } from './tools/SplitPage';
 
 const router = createBrowserRouter([
   {
-    element: (
-      <MainLayout>
-        <Outlet />
-      </MainLayout>
-    ),
+    element: <MainLayout />,
     children: [
       { path: '/', element: IS_PUBLIC ? <HomePage /> : <LibraryPage /> },
       { path: '/documents/:id', element: <EditorPage /> },

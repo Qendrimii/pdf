@@ -1,5 +1,5 @@
 import type { PDFDocument, PDFObject } from 'mupdf';
-import { bytesOf, partsOf, settle } from './objects';
+import { bytesOf, partsOf, settle, SMALLEST } from './objects';
 import { giveOwnLists } from './ownLists';
 
 /** A page to keep, and how far to turn it clockwise. */
@@ -19,7 +19,7 @@ export function arrange(doc: PDFDocument, plan: PagePlan[]): Uint8Array {
   }
   if (kept.length < all.length) takeOut(doc, all, plan);
   else if (plan.some(({ page }, i) => page !== i)) putInOrder(doc, kept);
-  return bytesOf(doc, 'garbage=4,compress');
+  return bytesOf(doc, SMALLEST);
 }
 
 /** Everything else about the PDF stays, except for page numbers that count the pages in their old order. */
@@ -57,7 +57,8 @@ function takeOut(doc: PDFDocument, all: PDFObject[], plan: PagePlan[]) {
   const stays = new Map(kept.map((page) => [page.asIndirect(), page]));
   for (const page of kept) {
     for (let item of partsOf(page.get('Annots'))) {
-      for (; item.isDictionary() && !stays.has(item.asIndirect()); item = item.get('Parent')) stays.set(item.asIndirect(), item);
+      for (; item.isDictionary() && !stays.has(item.asIndirect()); item = item.get('Parent'))
+        stays.set(item.asIndirect(), item);
     }
   }
   const remove = (item: PDFObject) => void (item.isIndirect() && doc.deleteObject(item));
@@ -83,7 +84,7 @@ function takeOut(doc: PDFDocument, all: PDFObject[], plan: PagePlan[]) {
   }
 
   // What a screen reader reads has its own copy of the words, in one tree for all pages.
-  for (const waiting = [tags]; waiting.length; ) {
+  for (const waiting = [tags]; waiting.length;) {
     const item = waiting.pop()!;
     if (!item.isDictionary()) continue;
     waiting.push(...partsOf(item.get('K')));

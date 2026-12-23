@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button } from '../components/common/Button';
+import { Button } from '../components/Button';
 import { fileSize } from '../library/format';
 import { TOOLS } from './list';
 import { PagePicture } from './PagePicture';
@@ -21,7 +21,10 @@ function Compress({ file: { name, bytes, password, pdf }, busy, make }: Work) {
         return null;
       }
       const saved = Math.round((1 - small.length / bytes.length) * 100);
-      return resultOf(`${name} (compressed).pdf`, small, { password, note: `It was ${fileSize(bytes.length)}, so it is ${saved}% smaller.` });
+      return resultOf(`${name} (compressed).pdf`, small, {
+        password,
+        note: `It was ${fileSize(bytes.length)}, so it is ${saved}% smaller.`,
+      });
     });
   return (
     <div className="flex flex-wrap items-center gap-8">
@@ -33,8 +36,11 @@ function Compress({ file: { name, bytes, password, pdf }, busy, make }: Work) {
           </p>
         ) : (
           <>
-            <p className="text-lg">It is {fileSize(bytes.length)} now. Large pictures in it get smaller, and still look good on screen and in normal prints.</p>
-            <Button size="lg" onClick={compress} isLoading={busy} className="mt-5 bg-white text-brand-700 hover:bg-brand-50">
+            <p className="text-lg">
+              It is {fileSize(bytes.length)} now. Large pictures in it get smaller, and still look good on screen and in
+              normal prints.
+            </p>
+            <Button size="lg" variant="light" onClick={compress} isLoading={busy} className="mt-5">
               Compress
             </Button>
           </>

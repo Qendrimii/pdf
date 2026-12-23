@@ -12,7 +12,9 @@ test.each([
   ['', []],
 ])('"%s" means those pages', (typed, pages) => expect(pagesIn(typed, 10)).toEqual(pages));
 
-test.each(['0', '11', '1-11', 'two', '1-2-3', '1 2'])('"%s" is not understood', (typed) => expect(pagesIn(typed, 10)).toBeNull());
+test.each(['0', '11', '1-11', 'two', '1-2-3', '1 2'])('"%s" is not understood', (typed) =>
+  expect(pagesIn(typed, 10)).toBeNull(),
+);
 
 test('writes pages the way they are typed', () => {
   expect(rangesOf([0, 1, 2, 6])).toBe('1-3, 7');

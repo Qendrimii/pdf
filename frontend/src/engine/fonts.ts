@@ -14,6 +14,8 @@ export interface FontInfo {
   width(code: number): number;
 }
 
+/** The letters to write, one by one. */
+export const letters = (text: string) => [...text.normalize('NFC').replace(/\s/g, ' ')];
 const isBlank = (letter: string) => /^\s$/.test(letter);
 export const toHex = (codes: number[], twoByte: boolean) =>
   codes.map((c) => c.toString(16).padStart(twoByte ? 4 : 2, '0')).join('');
@@ -38,7 +40,8 @@ export function inspectFont(font: PDFObject, seen: Glyph[]): FontInfo {
     const drawn = drawnGlyphs(draw(`BT /F 1000 Tf ${content} ET`));
     codes.forEach((code, i) => {
       const [first, second] = [drawn[2 * i], drawn[2 * i + 1]];
-      if (first && second) measured.set(code, { gid: first.gid, text: first.text, width: second.matrix[4] - first.matrix[4] });
+      if (first && second)
+        measured.set(code, { gid: first.gid, text: first.text, width: second.matrix[4] - first.matrix[4] });
     });
   };
 
@@ -64,7 +67,10 @@ export function inspectFont(font: PDFObject, seen: Glyph[]): FontInfo {
     if (!shapes.has(code)) {
       const page = draw(`BT /F 50 Tf 25 30 Td <${toHex([code], twoByte)}> Tj ET`);
       const pixels = page.toPixmap(mupdf.Matrix.identity, mupdf.ColorSpace.DeviceGray, false, true).getPixels();
-      shapes.set(code, pixels.some((p) => p < 200));
+      shapes.set(
+        code,
+        pixels.some((p) => p < 200),
+      );
     }
     return shapes.get(code)!;
   };
@@ -87,13 +93,15 @@ function readToUnicode(table: PDFObject): [code: number, letter: string][] {
   if (!table.isStream()) return [];
   const found: [number, string][] = [];
   const letter = (bytes: Uint8Array) => String.fromCharCode(...codesIn(bytes, true));
-  const next = (text: string, by: number) => text.slice(0, -1) + String.fromCharCode(text.charCodeAt(text.length - 1) + by);
+  const next = (text: string, by: number) =>
+    text.slice(0, -1) + String.fromCharCode(text.charCodeAt(text.length - 1) + by);
 
   for (const { op, args } of parseOperations(table.readStream().asUint8Array().slice())) {
     if (op === 'endbfchar') {
       for (let i = 0; i + 1 < args.length; i += 2) {
         const [from, to] = [args[i], args[i + 1]];
-        if (from.type === 'string' && to.type === 'string') found.push([codesIn(from.bytes, true)[0], letter(to.bytes)]);
+        if (from.type === 'string' && to.type === 'string')
+          found.push([codesIn(from.bytes, true)[0], letter(to.bytes)]);
       }
     } else if (op === 'endbfrange') {
       for (let i = 0; i + 2 < args.length; i += 3) {
@@ -112,16 +120,32 @@ function readToUnicode(table: PDFObject): [code: number, letter: string][] {
   return found;
 }
 
+const standardFonts = new Map<string, FontInfo>();
+/** What a standard font can do, without adding it to any document. */
+export function standardFont(name: string): FontInfo {
+  let info = standardFonts.get(name);
+  if (!info) {
+    const lab = new mupdf.PDFDocument();
+    standardFonts.set(name, (info = inspectFont(lab.addFont(new mupdf.Font(name)), [])));
+  }
+  return info;
+}
+
 /** The standard font that looks most like the one in use. */
 export function closestStandardFont(look: { bold: boolean; italic: boolean; serif: boolean; mono: boolean }): string {
   const { bold, italic } = look;
-  if (look.serif && !look.mono) return bold ? (italic ? 'Times-BoldItalic' : 'Times-Bold') : italic ? 'Times-Italic' : 'Times-Roman';
+  if (look.serif && !look.mono)
+    return bold ? (italic ? 'Times-BoldItalic' : 'Times-Bold') : italic ? 'Times-Italic' : 'Times-Roman';
   const slant = bold ? (italic ? '-BoldOblique' : '-Bold') : italic ? '-Oblique' : '';
   return (look.mono ? 'Courier' : 'Helvetica') + slant;
 }
 
 /** Embeds a standard font and gives it a name in these resources, reusing the one from an earlier edit. */
-export function addStandardFont(doc: PDFDocument, resources: PDFObject, name: string): { key: string; font: PDFObject } {
+export function addStandardFont(
+  doc: PDFDocument,
+  resources: PDFObject,
+  name: string,
+): { key: string; font: PDFObject } {
   let fonts = resources.get('Font');
   if (!fonts.isDictionary()) fonts = resources.put('Font', doc.newDictionary());
   for (let i = 0; ; i++) {

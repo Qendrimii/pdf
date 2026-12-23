@@ -6,11 +6,17 @@ const letters = (text: string, x: number, y: number, visible = true): Letter[] =
 
 test('reads a line that says what was asked for', () => {
   const others = letters('above', 10, 10);
-  expect(checkText(others, [...others, ...letters('new', 10, 20)], 'n e w')).toEqual({ othersKept: true, reads: 'whole' });
+  expect(checkText(others, [...others, ...letters('new', 10, 20)], 'n e w')).toEqual({
+    othersKept: true,
+    reads: 'whole',
+  });
 });
 
 test('letters that moved less than can be seen are the same ones, also across a whole point', () => {
-  expect(checkText(letters('ab', 10.499, 10.499), letters('ab', 10.501, 10.501), '')).toEqual({ othersKept: true, reads: 'whole' });
+  expect(checkText(letters('ab', 10.499, 10.499), letters('ab', 10.501, 10.501), '')).toEqual({
+    othersKept: true,
+    reads: 'whole',
+  });
 });
 
 test('of two copies almost on top of each other, the other one stays the other one', () => {

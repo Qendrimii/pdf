@@ -21,13 +21,26 @@ function notesOf(preview: EditPreview | null): string[] {
   const { missing, impossible, replacementFont, offPage } = preview;
   if (impossible.length) return [`No available font has ${impossible.join(' ')}, so this can't be applied.`];
   const notes: string[] = [];
-  if (missing.length) notes.push(`The font of this line doesn't have ${missing.join(' ')}, so the whole line will change to ${replacementFont}.`);
+  if (missing.length)
+    notes.push(
+      `The font of this line doesn't have ${missing.join(' ')}, so the whole line will change to ${replacementFont}.`,
+    );
   else if (replacementFont) notes.push(`This line has to be drawn again, in ${replacementFont}.`);
   if (offPage) notes.push('The new text runs off the page.');
   return notes;
 }
 
-export function LineEditor({ page, line, zoom, onClose }: { page: number; line: TextLine; zoom: number; onClose: () => void }) {
+export function LineEditor({
+  page,
+  line,
+  zoom,
+  onClose,
+}: {
+  page: number;
+  line: TextLine;
+  zoom: number;
+  onClose: () => void;
+}) {
   const { preview, editLine } = useEditor.getState();
   const [text, setText] = useState(line.text);
   const [keep, setKeep] = useState<Keep>('left');
@@ -101,7 +114,11 @@ export function LineEditor({ page, line, zoom, onClose }: { page: number; line: 
   const upright = line.angle % 180 !== 90;
   const length = (upright ? x1 - x0 : y1 - y0) * zoom;
   const size = line.size * zoom;
-  const across = { left: { left: 0 }, center: { left: length / 2, transform: 'translateX(-50%)' }, right: { right: -length } }[keep];
+  const across = {
+    left: { left: 0 },
+    center: { left: length / 2, transform: 'translateX(-50%)' },
+    right: { right: -length },
+  }[keep];
 
   return (
     <div
@@ -112,7 +129,10 @@ export function LineEditor({ page, line, zoom, onClose }: { page: number; line: 
         if (document.hasFocus() && !finished.current) void apply(text, true);
       }}
     >
-      <div className="absolute h-0 w-0" style={{ left: x, top: y, transform: `rotate(${line.angle}deg)`, pointerEvents: 'auto' }}>
+      <div
+        className="absolute h-0 w-0"
+        style={{ left: x, top: y, transform: `rotate(${line.angle}deg)`, pointerEvents: 'auto' }}
+      >
         <input
           aria-label="Text of this line"
           autoFocus
@@ -144,7 +164,11 @@ export function LineEditor({ page, line, zoom, onClose }: { page: number; line: 
       </div>
       <div
         className="absolute w-max max-w-[min(28rem,100%)] rounded-lg border border-gray-200 bg-white p-1 text-sm shadow-lg"
-        style={{ left: `clamp(0px, ${x0 * zoom}px, max(0px, 100% - 25rem))`, top: y1 * zoom + 8, pointerEvents: 'auto' }}
+        style={{
+          left: `clamp(0px, ${x0 * zoom}px, max(0px, 100% - 25rem))`,
+          top: y1 * zoom + 8,
+          pointerEvents: 'auto',
+        }}
         onMouseDown={(e) => e.preventDefault()} // Keeps the cursor in the text.
       >
         <div className="flex flex-wrap items-center gap-1">
@@ -168,7 +192,10 @@ export function LineEditor({ page, line, zoom, onClose }: { page: number; line: 
           <button className={button} onClick={close}>
             <X className="h-4 w-4" /> Cancel
           </button>
-          <button className="flex items-center gap-1 rounded-md bg-brand-600 px-3 py-1 text-white hover:bg-brand-700" onClick={() => void apply(text)}>
+          <button
+            className="flex items-center gap-1 rounded-md bg-brand-600 px-3 py-1 text-white hover:bg-brand-700"
+            onClick={() => void apply(text)}
+          >
             <Check className="h-4 w-4" /> OK
           </button>
         </div>

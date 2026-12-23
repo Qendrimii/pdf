@@ -13,15 +13,16 @@ interface Words {
 }
 
 /** Asks before work is lost: on the way to another page, when the tab closes, and before anything given to `ask`. */
-export function useLeaveQuestion(atRisk: () => boolean, { title, text, leave }: Words): { ask: (go: () => void) => void; question: ReactNode } {
+export function useLeaveQuestion(
+  atRisk: () => boolean,
+  { title, text, leave }: Words,
+): { ask: (go: () => void) => void; question: ReactNode } {
   const [waiting, setWaiting] = useState<(() => void) | null>(null);
-  const blocker = useBlocker(
-    ({ currentLocation, nextLocation, historyAction }) => {
-      // Going back to a page that was once given something takes nothing along now.
-      const carried = historyAction === 'PUSH' && (nextLocation.state as typeof CARRIED | null)?.carried;
-      return atRisk() && currentLocation.pathname !== nextLocation.pathname && !carried;
-    },
-  );
+  const blocker = useBlocker(({ currentLocation, nextLocation, historyAction }) => {
+    // Going back to a page that was once given something takes nothing along now.
+    const carried = historyAction === 'PUSH' && (nextLocation.state as typeof CARRIED | null)?.carried;
+    return atRisk() && currentLocation.pathname !== nextLocation.pathname && !carried;
+  });
   const risky = atRisk();
   useEffect(() => {
     if (!risky) return;
@@ -42,7 +43,7 @@ export function useLeaveQuestion(atRisk: () => boolean, { title, text, leave }: 
   return {
     ask: (then) => (atRisk() ? setWaiting(() => then) : then()),
     question: (waiting || blocker.state === 'blocked') && (
-      <Modal isOpen onClose={stay} title={title}>
+      <Modal onClose={stay} title={title}>
         <p className="mb-4 text-sm text-gray-600">{text}</p>
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={stay}>

@@ -14,7 +14,13 @@ test('a long scan does not fill up the memory, and no page is lost', { timeout: 
   const doc = new mupdf.PDFDocument();
   for (let page = 0; page < count; page++) {
     const picture = doc.addRawStream(deflateSync(new Uint8Array(width * height * 3).fill(shade(page)), { level: 1 }), {
-      Type: 'XObject', Subtype: 'Image', Width: width, Height: height, BitsPerComponent: 8, ColorSpace: 'DeviceRGB', Filter: 'FlateDecode',
+      Type: 'XObject',
+      Subtype: 'Image',
+      Width: width,
+      Height: height,
+      BitsPerComponent: 8,
+      ColorSpace: 'DeviceRGB',
+      Filter: 'FlateDecode',
     });
     doc.insertPage(-1, doc.addPage([0, 0, 595, 842], 0, { XObject: { P: picture } }, 'q 595 0 0 842 0 0 cm /P Do Q'));
   }
@@ -29,7 +35,10 @@ test('a long scan does not fill up the memory, and no page is lost', { timeout: 
   const after = mupdf.Document.openDocument(small, 'application/pdf').asPDF()!;
   for (let page = 0; page < count; page++) {
     expect(after.findPage(page).get('Resources', 'XObject', 'P', 'Width').asNumber()).toBeLessThan(width);
-    const pixels = after.loadPage(page).toPixmap(mupdf.Matrix.scale(0.1, 0.1), mupdf.ColorSpace.DeviceRGB, false).getPixels();
+    const pixels = after
+      .loadPage(page)
+      .toPixmap(mupdf.Matrix.scale(0.1, 0.1), mupdf.ColorSpace.DeviceRGB, false)
+      .getPixels();
     expect(Math.abs(pixels[pixels.length / 2] - shade(page)), `page ${page + 1}`).toBeLessThan(3);
   }
   // One of these pages is 25 MB, and the engine may keep a few that it used last.

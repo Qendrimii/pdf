@@ -1,7 +1,7 @@
 // Opens a PDF in its own worker and offers the same calls as PdfSession, as promises.
 import { READY, REMOTE, type Remote, type Reply, type Request } from './protocol';
 import type { PdfInfo, PdfSession } from './session';
-import type { Part } from './tools';
+import type { Part } from './combine';
 
 export type Pdf = {
   [K in Remote]: (...args: Parameters<PdfSession[K]>) => Promise<ReturnType<PdfSession[K]>>;
@@ -45,7 +45,8 @@ async function startEngine() {
 
 export async function openPdf(bytes: Uint8Array, password?: string): Promise<Opened> {
   const { call, stop } = await startEngine();
-  const result = (await call('open', [bytes, password])) as { status: 'open'; info: PdfInfo } | Exclude<Opened, { status: 'open' }>;
+  const result = (await call('open', [bytes, password])) as
+    { status: 'open'; info: PdfInfo } | Exclude<Opened, { status: 'open' }>;
   if (result.status !== 'open') {
     stop('This PDF was not opened.');
     return result;

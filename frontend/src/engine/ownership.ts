@@ -58,7 +58,10 @@ function editedStreams(container: Container, edits: ByteEdit[]): Uint8Array[] {
     for (const edit of [...edits].sort((a, b) => a.start - b.start)) {
       if (edit.end <= start || edit.start >= end) continue;
       if (edit.start >= start) {
-        parts.push(bytes.subarray(at, edit.start), Uint8Array.from(edit.text, (c) => c.charCodeAt(0)));
+        parts.push(
+          bytes.subarray(at, edit.start),
+          Uint8Array.from(edit.text, (c) => c.charCodeAt(0)),
+        );
       }
       at = Math.min(edit.end, end);
     }
@@ -99,7 +102,11 @@ function pagesUsing(doc: PDFDocument, stream: PDFObject): number {
 /** Every nested drawing a page draws. */
 export function drawingsOn(doc: PDFDocument, page: number): PDFObject[] {
   const drawings: PDFObject[] = [];
-  walkInstructions(pageContainer(doc, page), () => {}, (form) => void drawings.push(form.streams[0]));
+  walkInstructions(
+    pageContainer(doc, page),
+    () => {},
+    (form) => void drawings.push(form.streams[0]),
+  );
   return drawings;
 }
 
@@ -132,7 +139,11 @@ function countUses(doc: PDFDocument, drawing: PDFObject): number {
   let count = 0;
   for (let page = 0; page < doc.countPages() && count < 2; page++) {
     if (!lists(doc.findPage(page).getInheritable('Resources'), id, new Set())) continue;
-    walkInstructions(pageContainer(doc, page), () => {}, (form) => void (count += +(form.streams[0].asIndirect() === id)));
+    walkInstructions(
+      pageContainer(doc, page),
+      () => {},
+      (form) => void (count += +(form.streams[0].asIndirect() === id)),
+    );
   }
   return count;
 }

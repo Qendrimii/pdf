@@ -4,8 +4,8 @@
 import * as mupdf from 'mupdf';
 import type { PDFDocument, Quad } from 'mupdf';
 import { drawOnPage, fillColor, numbers } from './drawOnPage';
-import { areaOf, directionOf, letters, lineEnd, standardFont } from './editText';
-import { closestStandardFont, toHex } from './fonts';
+import { closestStandardFont, letters, standardFont, toHex } from './fonts';
+import { areaOf, directionOf, lineEnd } from './lineGeometry';
 import { forgetPages, readPage } from './lines';
 import { drawingsOn, forgetUndrawn } from './ownership';
 import type { EditRequest, Rect } from './types';

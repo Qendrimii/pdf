@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { openPdf, type Pdf } from '../engine/client';
 import { bytesOf, nameOf, notPdf } from '../library/files';
+import { messageOf } from '../utils/messageOf';
 
 export interface OpenFile {
   name: string;
@@ -44,7 +45,7 @@ export function useOpenPdf() {
         pdf.current = opened.pdf;
         setFile({ name: nameOf(source), bytes, password, pdf: opened.pdf });
       } catch (error) {
-        if (mine === visit.current) toast.error((error as Error).message);
+        if (mine === visit.current) toast.error(messageOf(error));
       } finally {
         if (mine === visit.current) setOpening(false);
       }

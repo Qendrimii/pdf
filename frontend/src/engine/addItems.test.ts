@@ -86,15 +86,18 @@ test('what is under the see-through parts of a signature stays visible', () => {
 });
 
 // MuPDF forgives a "Q" without a "q"; other PDF readers may not, so this looks at the instructions.
-test.each([pdfs.strayQ(), pdfs.splitContents()])('every opened coordinate system is closed, and none twice', (bytes) => {
-  const { saved } = add(bytes, items.highlight);
-  let depth = 0;
-  for (const { op } of parseOperations(pageContainer(saved, 0).bytes)) {
-    if (op === 'q') depth++;
-    if (op === 'Q') expect(--depth).toBeGreaterThanOrEqual(0);
-  }
-  expect(depth).toBe(0);
-});
+test.each([pdfs.strayQ(), pdfs.splitContents()])(
+  'every opened coordinate system is closed, and none twice',
+  (bytes) => {
+    const { saved } = add(bytes, items.highlight);
+    let depth = 0;
+    for (const { op } of parseOperations(pageContainer(saved, 0).bytes)) {
+      if (op === 'q') depth++;
+      if (op === 'Q') expect(--depth).toBeGreaterThanOrEqual(0);
+    }
+    expect(depth).toBe(0);
+  },
+);
 
 test('several items on several pages, drawn in order', () => {
   const doc = open(pdfs.twoLayer());

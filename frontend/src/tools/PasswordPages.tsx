@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from 'react';
-import { Button } from '../components/common/Button';
+import { Button } from '../components/Button';
 import { TOOLS } from './list';
 import { resultOf } from './result';
 import { SinglePdf, type Work } from './SinglePdf';
 
-export const AddPasswordPage = () => <SinglePdf tool={TOOLS.addPassword}>{(work) => <AddPassword {...work} />}</SinglePdf>;
+export const AddPasswordPage = () => (
+  <SinglePdf tool={TOOLS.addPassword}>{(work) => <AddPassword {...work} />}</SinglePdf>
+);
 
 function AddPassword({ file: { name, pdf }, busy, make }: Work) {
   const [shown, setShown] = useState(false);
@@ -28,10 +30,17 @@ function AddPassword({ file: { name, pdf }, busy, make }: Work) {
         />
       </label>
       <label className="flex items-center gap-2">
-        <input type="checkbox" checked={shown} onChange={(event) => setShown(event.target.checked)} className="h-4 w-4 accent-brand-600" />
+        <input
+          type="checkbox"
+          checked={shown}
+          onChange={(event) => setShown(event.target.checked)}
+          className="h-4 w-4 accent-brand-600"
+        />
         Show what I type
       </label>
-      <p className="text-gray-700">Write it down somewhere safe. Nobody can open the PDF without it, and it can't be recovered.</p>
+      <p className="text-gray-700">
+        Write it down somewhere safe. Nobody can open the PDF without it, and it can't be recovered.
+      </p>
       <Button size="lg" type="submit" isLoading={busy}>
         Add the password
       </Button>
@@ -59,7 +68,11 @@ function RemovePassword({ file: { name, password, pdf }, busy, make }: Work) {
   return (
     <div className="paper max-w-md space-y-5 p-6 sm:p-8">
       <p>The new file will open for anyone, without a password.</p>
-      <Button size="lg" isLoading={busy} onClick={() => make(async () => resultOf(`${name} (unlocked).pdf`, await pdf.withoutPassword()))}>
+      <Button
+        size="lg"
+        isLoading={busy}
+        onClick={() => make(async () => resultOf(`${name} (unlocked).pdf`, await pdf.withoutPassword()))}
+      >
         Remove the password
       </Button>
     </div>

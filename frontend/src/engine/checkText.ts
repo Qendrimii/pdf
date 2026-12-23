@@ -21,7 +21,9 @@ const NEAR = 0.5;
 
 export function lettersOf(lines: LineWithGlyphs[]): Letter[] {
   return lines.flatMap((line) =>
-    line.chars.flatMap(({ text, origin: [x, y], visible }) => split(text).map((letter) => ({ text: letter, x, y, visible }))),
+    line.chars.flatMap(({ text, origin: [x, y], visible }) =>
+      split(text).map((letter) => ({ text: letter, x, y, visible })),
+    ),
   );
 }
 

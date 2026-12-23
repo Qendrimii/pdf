@@ -1,5 +1,5 @@
 import type { NavigateFunction } from 'react-router-dom';
-import { CARRIED } from '../components/common/useLeaveQuestion';
+import { CARRIED } from '../components/useLeaveQuestion';
 
 export interface Handoff {
   files: File[];
@@ -17,4 +17,5 @@ export function sendTo(navigate: NavigateFunction, path: string, handoff: Handof
   navigate(path, { state: { ...CARRIED, handoff: last.id } });
 }
 
-export const received = (state: { handoff?: number } | null): Handoff | null => (last && state?.handoff === last.id ? last.handoff : null);
+export const received = (state: { handoff?: number } | null): Handoff | null =>
+  last && state?.handoff === last.id ? last.handoff : null;

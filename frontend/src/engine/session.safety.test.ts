@@ -50,21 +50,33 @@ describe('no old words stay in the file', () => {
 
 describe('nothing changes without the owner knowing', () => {
   test('new text that its cell cuts off is reported', () => {
-    expect(edit(open(pdfs.clippedCells()), 'Agim', 'Agim Berisha Prishtina')).toMatchObject({ status: 'done', cut: true });
+    expect(edit(open(pdfs.clippedCells()), 'Agim', 'Agim Berisha Prishtina')).toMatchObject({
+      status: 'done',
+      cut: true,
+    });
   });
 
   test('new text that runs off the page is reported', () => {
-    expect(edit(open(pdfs.twoLayer()), 'Reference 4145', 'Long '.repeat(40))).toMatchObject({ status: 'done', cut: true });
+    expect(edit(open(pdfs.twoLayer()), 'Reference 4145', 'Long '.repeat(40))).toMatchObject({
+      status: 'done',
+      cut: true,
+    });
   });
 
-  test.each([true, false])('invisible words over a scan are refused (instructions can be followed: %s)', (followable) => {
-    const session = open(pdfs.scanWithWords(followable));
-    for (const text of ['Other words', '']) {
-      expect(edit(session, 'Recognised words', text)).toEqual({ status: 'failed', reason: expect.stringContaining('invisible') });
-    }
-    expect(texts(session)).toEqual(['Recognised words']);
-    expect(session.undoSteps()).toBe(0);
-  });
+  test.each([true, false])(
+    'invisible words over a scan are refused (instructions can be followed: %s)',
+    (followable) => {
+      const session = open(pdfs.scanWithWords(followable));
+      for (const text of ['Other words', '']) {
+        expect(edit(session, 'Recognised words', text)).toEqual({
+          status: 'failed',
+          reason: expect.stringContaining('invisible'),
+        });
+      }
+      expect(texts(session)).toEqual(['Recognised words']);
+      expect(session.undoSteps()).toBe(0);
+    },
+  );
 
   test('losing letters right behind the line asks first', () => {
     const session = open(pdfs.onUnderscores());
@@ -85,7 +97,10 @@ describe('nothing changes without the owner knowing', () => {
 describe('words that are not text on the page', () => {
   test('are found when looking for where else they appear', () => {
     const session = open(pdfs.outsideThePage());
-    expect(session.elsewhere(0, 'Sample Client', 'x')).toEqual([{ where: 'page', page: 0 }, { where: 'page', page: 1 }]);
+    expect(session.elsewhere(0, 'Sample Client', 'x')).toEqual([
+      { where: 'page', page: 0 },
+      { where: 'page', page: 1 },
+    ]);
     expect(session.elsewhere(0, 'Other Client', 'x')).toEqual([{ where: 'page', page: 1 }]);
     expect(session.elsewhere(0, 'Third & Client', 'x')).toEqual([{ where: 'properties' }]);
   });

@@ -42,7 +42,16 @@ const near = (a: Point, x: number, y: number) => Math.abs(a[0] - x) < 0.02 && Ma
 const isSpace = (text: string) => /^\s*$/.test(text);
 const hex = (color: number[]) => {
   const rgb = color.length === 3 ? color : [color[0] ?? 0, color[0] ?? 0, color[0] ?? 0];
-  return '#' + rgb.map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+  return (
+    '#' +
+    rgb
+      .map((v) =>
+        Math.round(v * 255)
+          .toString(16)
+          .padStart(2, '0'),
+      )
+      .join('')
+  );
 };
 
 const HOW = 'preserve-whitespace,preserve-ligatures,ignore-actualtext';
@@ -54,7 +63,8 @@ function findLines(doc: PDFDocument, page: number): ReadPage {
   const used = new Set<number>();
   let next = 0;
   const glyphAt = (origin: Point): Glyph | null => {
-    const fits = (i: number) => i < glyphs.length && !used.has(i) && near(origin, glyphs[i].matrix[4], glyphs[i].matrix[5]);
+    const fits = (i: number) =>
+      i < glyphs.length && !used.has(i) && near(origin, glyphs[i].matrix[4], glyphs[i].matrix[5]);
     // Letters are read in the order they are drawn, so it is nearly always the next one.
     let i = next;
     if (!fits(i)) i = glyphs.findIndex((_, k) => fits(k));
@@ -71,55 +81,67 @@ function findLines(doc: PDFDocument, page: number): ReadPage {
   let skip = 0;
 
   const visible = new Set<string>();
-  doc.loadPage(page).toStructuredText(HOW).walk({ onChar: (text, origin) => void visible.add(placeOf(text, origin)) });
+  doc
+    .loadPage(page)
+    .toStructuredText(HOW)
+    .walk({ onChar: (text, origin) => void visible.add(placeOf(text, origin)) });
 
-  doc.loadPage(page).toStructuredText(`${HOW},clip=no`).walk({
-    beginLine(_bbox, _wmode, dir) {
-      chars = [];
-      look = null;
-      direction = dir;
-      skip = 0;
-    },
-    onChar(text, origin, font, size, quad, color) {
-      if (skip > 0) {
-        skip--; // Part of the letters before it, such as the "i" of "fi".
-        return;
-      }
-      const seen = visible.has(placeOf(text, origin));
-      const glyph = glyphAt(origin);
-      if (glyph && glyph.text.length > text.length && glyph.text.startsWith(text)) {
-        skip = [...glyph.text].length - [...text].length;
-        text = glyph.text;
-      }
-      if (!look && !isSpace(text)) look = { font, size, color };
-      chars.push({ text: text.replace(/\u00a0/g, ' '), origin: [origin[0], origin[1]], quad: [...quad], glyph, visible: seen });
-    },
-    endLine() {
-      while (chars.length && isSpace(chars[0].text)) chars.shift();
-      while (chars.length && isSpace(chars.at(-1)!.text)) chars.pop();
-      if (!look || !chars.some((c) => c.visible && !isSpace(c.text))) return;
-      const { font, size, color } = look;
-      const name = font.getName().replace(/^[A-Z]{6}\+/, '');
-      const xs = chars.flatMap((c) => [c.quad[0], c.quad[2], c.quad[4], c.quad[6]]);
-      const ys = chars.flatMap((c) => [c.quad[1], c.quad[3], c.quad[5], c.quad[7]]);
-      const bbox: Rect = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-      const angle = (Math.atan2(direction[1], direction[0]) * 180) / Math.PI;
-      lines.push({
-        id: lines.length,
-        text: chars.map((c) => c.text).join(''),
-        bbox,
-        origin: chars[0].origin,
-        angle: ((Math.round(angle * 100) / 100) + 360) % 360,
-        size,
-        font: name,
-        bold: font.isBold() || /bold|black|heavy/i.test(name),
-        italic: font.isItalic() || /italic|oblique/i.test(name),
-        serif: font.isSerif() || /times|serif|roman|georgia|garamond|century|mincho/i.test(name),
-        mono: font.isMono() || /courier|mono|consol/i.test(name),
-        color: hex(color),
-        chars,
-      });
-    },
-  });
+  doc
+    .loadPage(page)
+    .toStructuredText(`${HOW},clip=no`)
+    .walk({
+      beginLine(_bbox, _wmode, dir) {
+        chars = [];
+        look = null;
+        direction = dir;
+        skip = 0;
+      },
+      onChar(text, origin, font, size, quad, color) {
+        if (skip > 0) {
+          skip--; // Part of the letters before it, such as the "i" of "fi".
+          return;
+        }
+        const seen = visible.has(placeOf(text, origin));
+        const glyph = glyphAt(origin);
+        if (glyph && glyph.text.length > text.length && glyph.text.startsWith(text)) {
+          skip = [...glyph.text].length - [...text].length;
+          text = glyph.text;
+        }
+        if (!look && !isSpace(text)) look = { font, size, color };
+        chars.push({
+          text: text.replace(/\u00a0/g, ' '),
+          origin: [origin[0], origin[1]],
+          quad: [...quad],
+          glyph,
+          visible: seen,
+        });
+      },
+      endLine() {
+        while (chars.length && isSpace(chars[0].text)) chars.shift();
+        while (chars.length && isSpace(chars.at(-1)!.text)) chars.pop();
+        if (!look || !chars.some((c) => c.visible && !isSpace(c.text))) return;
+        const { font, size, color } = look;
+        const name = font.getName().replace(/^[A-Z]{6}\+/, '');
+        const xs = chars.flatMap((c) => [c.quad[0], c.quad[2], c.quad[4], c.quad[6]]);
+        const ys = chars.flatMap((c) => [c.quad[1], c.quad[3], c.quad[5], c.quad[7]]);
+        const bbox: Rect = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+        const angle = (Math.atan2(direction[1], direction[0]) * 180) / Math.PI;
+        lines.push({
+          id: lines.length,
+          text: chars.map((c) => c.text).join(''),
+          bbox,
+          origin: chars[0].origin,
+          angle: (Math.round(angle * 100) / 100 + 360) % 360,
+          size,
+          font: name,
+          bold: font.isBold() || /bold|black|heavy/i.test(name),
+          italic: font.isItalic() || /italic|oblique/i.test(name),
+          serif: font.isSerif() || /times|serif|roman|georgia|garamond|century|mincho/i.test(name),
+          mono: font.isMono() || /courier|mono|consol/i.test(name),
+          color: hex(color),
+          chars,
+        });
+      },
+    });
   return { lines, drawing };
 }

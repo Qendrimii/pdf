@@ -14,7 +14,9 @@ test('a PDF dropped on the page is added and opened, and listed afterwards', asy
   const files = await page.evaluateHandle(
     ([data, file]) => {
       const transfer = new DataTransfer();
-      transfer.items.add(new File([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], file, { type: 'application/pdf' }));
+      transfer.items.add(
+        new File([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], file, { type: 'application/pdf' }),
+      );
       return transfer;
     },
     [Buffer.from(twoLayer()).toString('base64'), `${name}.pdf`],
@@ -48,7 +50,9 @@ test('rename, versions, download and delete', async ({ page }) => {
   await link.click();
   expect((await downloading).suggestedFilename()).toBe(`${renamed} (version 1).pdf`);
   // Read from the same address: security software can hold a downloaded file back for a while.
-  const bytes = await link.evaluate(async (a: HTMLAnchorElement) => [...new Uint8Array(await (await fetch(a.href)).arrayBuffer())]);
+  const bytes = await link.evaluate(async (a: HTMLAnchorElement) => [
+    ...new Uint8Array(await (await fetch(a.href)).arrayBuffer()),
+  ]);
   expect(Buffer.from(bytes).equals(Buffer.from(original))).toBe(true);
   await page.keyboard.press('Escape');
 

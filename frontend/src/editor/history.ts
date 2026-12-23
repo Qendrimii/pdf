@@ -29,7 +29,12 @@ const same = (a: AddedItem, b: AddedItem) =>
 
 export function changeItems(history: History, items: AddedItem[]): History {
   if (items.length === history.items.length && items.every((item, i) => same(item, history.items[i]))) return history;
-  return { ...history, items, past: [...history.past, { kind: 'items', before: history.items, after: items }], future: [] };
+  return {
+    ...history,
+    items,
+    past: [...history.past, { kind: 'items', before: history.items, after: items }],
+    future: [],
+  };
 }
 
 /** For a text step the engine must be told as well. */

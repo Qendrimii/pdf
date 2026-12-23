@@ -47,7 +47,10 @@ export function findElsewhere(doc: PDFDocument, words: string, changed: { page: 
 function countOnPage(doc: PDFDocument, number: number, wanted: string): number {
   const page = doc.loadPage(number);
   const drawn = ['', 'ignore-actualtext,clip=no'].map((how) => count(page.toStructuredText(how).asText(), wanted));
-  const onTop = [...page.getWidgets().map((field) => field.getValue()), ...page.getAnnotations().map((note) => note.getContents())];
+  const onTop = [
+    ...page.getWidgets().map((field) => field.getValue()),
+    ...page.getAnnotations().map((note) => note.getContents()),
+  ];
   return Math.max(...drawn) + onTop.reduce((sum, text) => sum + count(text ?? '', wanted), 0);
 }
 

@@ -2,7 +2,16 @@ import { expect, test } from 'vitest';
 import type { AddedItem } from '../engine/types';
 import { addText, changeItems, clean, isDirty, pageOf, redone, undone, type History } from './history';
 
-const item = (id: string): AddedItem => ({ id, page: 0, x: 0, y: 0, width: 10, height: 10, kind: 'highlight', color: '#ffee00' });
+const item = (id: string): AddedItem => ({
+  id,
+  page: 0,
+  x: 0,
+  y: 0,
+  width: 10,
+  height: 10,
+  kind: 'highlight',
+  color: '#ffee00',
+});
 const start: History = { items: [], past: [], future: [], dropped: false };
 
 test('text edits and added items are undone in the reverse of the order they were made', () => {

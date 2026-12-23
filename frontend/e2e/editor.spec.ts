@@ -6,7 +6,11 @@ import { addPdf, download, expect, test, uniqueName } from './local';
 const line = (page: Page, text: string) => page.getByRole('button', { name: `Edit: ${text}`, exact: true });
 const field = (page: Page) => page.getByRole('textbox', { name: 'Text of this line' });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
-const paper = (page: Page, number = 1) => page.getByRole('region', { name: `Page ${number}` }).locator('> div').last();
+const paper = (page: Page, number = 1) =>
+  page
+    .getByRole('region', { name: `Page ${number}` })
+    .locator('> div')
+    .last();
 const texts = (pdf: PdfSession, page = 0) => pdf.read(page).lines.map((l) => l.text);
 
 async function change(page: Page, from: string, to: string) {
@@ -175,7 +179,9 @@ test.describe('adding', () => {
       canvas.getContext('2d')!.fillRect(0, 0, 80, 40);
       return canvas.toDataURL('image/png').split(',')[1];
     });
-    await page.getByLabel('Choose a picture').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+    await page
+      .getByLabel('Choose a picture')
+      .setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
     const picture = button(page, 'Added picture');
     await expect(picture).toHaveCount(1);
     const small = (await picture.boundingBox())!;
@@ -184,17 +190,17 @@ test.describe('adding', () => {
     await page.mouse.down();
     await page.mouse.move(corner.x + 6 + small.width, corner.y + 6, { steps: 4 });
     await page.mouse.up();
+    await expect.poll(async () => (await picture.boundingBox())!.width / small.width).toBeCloseTo(2, 1);
     const big = (await picture.boundingBox())!;
-    expect(big.width / small.width).toBeCloseTo(2, 1);
     expect(big.width / big.height).toBeCloseTo(2, 1);
 
     await button(page, 'Signature').click();
-    const pad = (await page.locator('.modal-content canvas').boundingBox())!;
+    const pad = (await page.getByRole('dialog').locator('canvas').boundingBox())!;
     await page.mouse.move(pad.x + pad.width * 0.25, pad.y + pad.height / 2);
     await page.mouse.down();
     await page.mouse.move(pad.x + pad.width * 0.75, pad.y + pad.height / 2, { steps: 5 });
     await page.mouse.up();
-    await button(page, 'Use Signature').click();
+    await button(page, 'Use signature').click();
     await expect(picture).toHaveCount(2);
 
     await button(page, 'Highlight').click();
@@ -209,7 +215,10 @@ test.describe('adding', () => {
     const count = (match: (r: number, g: number, b: number) => boolean) => {
       let found = 0;
       for (let i = 0; i < pixels.length; i += 3) {
-        const same = pixels[i] === empty.pixels[i] && pixels[i + 1] === empty.pixels[i + 1] && pixels[i + 2] === empty.pixels[i + 2];
+        const same =
+          pixels[i] === empty.pixels[i] &&
+          pixels[i + 1] === empty.pixels[i + 1] &&
+          pixels[i + 2] === empty.pixels[i + 2];
         found += +(!same && match(pixels[i], pixels[i + 1], pixels[i + 2]));
       }
       return found;
@@ -285,7 +294,9 @@ test('says why something can not be changed', async ({ page }) => {
   await expect(page.getByText('This is a note')).toBeVisible();
 });
 
-test('invisible words over a scan are left alone, with the reason; text that gets cut off is reported', async ({ page }) => {
+test('invisible words over a scan are left alone, with the reason; text that gets cut off is reported', async ({
+  page,
+}) => {
   await addPdf(page, uniqueName('Words'), pdfs.scanWithWords());
   await line(page, 'Recognised words').click();
   await field(page).fill('Other');
@@ -415,7 +426,10 @@ test.describe('unusual documents', () => {
 
 test('Ctrl+S or Cmd+S while still typing saves what was typed', async ({ page }) => {
   await addPdf(page, uniqueName('Shortcut'), pdfs.twoLayer());
-  for (const [i, [from, to, keys]] of [['12 March 2026', '15 April 2026', 'Control+s'], ['7,400.00', '8,100.00', 'Meta+s']].entries()) {
+  for (const [i, [from, to, keys]] of [
+    ['12 March 2026', '15 April 2026', 'Control+s'],
+    ['7,400.00', '8,100.00', 'Meta+s'],
+  ].entries()) {
     await page.getByRole('button', { name: `Edit: ${from}`, exact: true }).click();
     await page.getByRole('textbox', { name: 'Text of this line' }).fill(to);
     await page.keyboard.press(keys);
