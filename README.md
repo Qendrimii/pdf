@@ -64,10 +64,10 @@ There is no login. The personal version only answers this PC, so don't put it on
 ## Publish the public version
 
 ```
-git push origin main:prod
+git push origin main
 ```
 
-A push to `prod` checks the app, builds the public version and puts it on [pdf.kendrix.org](https://pdf.kendrix.org) over SSH. The steps are in `.github/workflows/deploy.yml`. The repository needs the secrets `SSH_HOST`, `SSH_PORT`, `SSH_USER` and `SSH_PRIVATE_KEY`.
+A push to `main` checks the app, builds the public version and puts it on [pdf.kendrix.org](https://pdf.kendrix.org) over SSH. The steps are in `.github/workflows/deploy.yml`. The repository needs the secrets `SSH_HOST`, `SSH_PORT`, `SSH_USER` and `SSH_PRIVATE_KEY`.
 
 For another host, run `npm run build:public`. This fills `frontend/dist-public` with plain files that any web host can serve from the top of a domain. No PHP, database or settings are needed. To try it while developing, use `npm run dev:public`.
 

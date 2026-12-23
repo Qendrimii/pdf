@@ -1,10 +1,10 @@
 name: Deploy to pdf.kendrix.org
 
-# Puts the public version online whenever `prod` is pushed, or by hand from the Actions tab.
+# Puts the public version online whenever `main` is pushed, or by hand from the Actions tab.
 # Needs the secrets SSH_HOST, SSH_PORT, SSH_USER and SSH_PRIVATE_KEY.
 on:
   push:
-    branches: [prod]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
